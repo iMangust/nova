@@ -3,8 +3,15 @@ declare(strict_types=1);
 /* Единая точка входа сайта «Студия НОВА». */
 
 $ROOT = dirname(__DIR__);
-$CFG  = require $ROOT . '/src/config.php';
-$DATA = require $ROOT . '/src/content.php';
+require $ROOT . '/src/Db.php';
+require $ROOT . '/src/Content.php';
+
+$CFG     = require $ROOT . '/src/config.php';   /* базовые значения по умолчанию */
+$DATA    = Content::get();                      /* контент из MySQL (или резервная копия) */
+if (!empty($DATA['cfg']) && is_array($DATA['cfg'])) {
+    $CFG = array_replace_recursive($CFG, $DATA['cfg']);
+}
+unset($DATA['cfg']);
 require $ROOT . '/src/render.php';
 
 date_default_timezone_set((string)($CFG['tz'] ?? 'Asia/Kamchatka'));
@@ -84,8 +91,19 @@ if ($method === 'POST' && $path === '/zayavka') {
             'consent' => date('c'), 'ua' => substr((string)($_SERVER['HTTP_USER_AGENT'] ?? ''), 0, 200),
         ];
         if (!$bot) {
-            @file_put_contents($ROOT . '/var/leads/' . date('Ymd-His') . '-' . bin2hex(random_bytes(3)) . '.json',
-                json_encode($rec, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT), LOCK_EX);
+            $saved = false;
+            try {
+                Db::insert('leads', [
+                    'ip' => $ip, 'name' => $name, 'phone' => $phone, 'addr' => $addr,
+                    'tariff' => $rec['tariff'], 'comment' => $rec['comment'],
+                    'source' => (string)($in['source'] ?? $path),
+                ]);
+                $saved = true;
+            } catch (Throwable) { /* нет базы — пишем в файлы */ }
+            if (!$saved) {
+                @file_put_contents($ROOT . '/var/leads/' . date('Ymd-His') . '-' . bin2hex(random_bytes(3)) . '.json',
+                    json_encode($rec, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT), LOCK_EX);
+            }
             @file_put_contents($ROOT . '/var/logs/leads.log', date('c') . ' ' . $phone . ' ' . $addr . PHP_EOL, FILE_APPEND | LOCK_EX);
             $GLOBALS['lead'] = $rec;
         }
@@ -102,17 +120,19 @@ if ($page === null) {
     if ($path === '/') {
         $page = ['title' => 'Интернет и телевидение в Елизово — Студия НОВА', 'view' => 'home',
                  'desc' => 'Домашний интернет до 500 Мбит/с, кабельное ТВ более 50 каналов и интерактивное ТВ IPTVPORTAL без авторизации на любом тарифе. Елизово и Елизовский район.'];
-    } elseif (preg_match('~^/news/([a-z0-9\-]+)$~', $path, $m)) {
+    } elseif (preg_match('~^/news/([a-z0-9\-\.]+)$~', $path, $m)) {
         $item = null;
         foreach ((array)$DATA['news'] as $n) if (($n['slug'] ?? '') === $m[1]) { $item = $n; break; }
         if ($item) {
+            try { Db::run('UPDATE news SET views = views + 1 WHERE slug=?', [$m[1]]); } catch (Throwable) {}
             $page = ['title' => (string)$item['title'], 'view' => 'section', 'crumb' => 'Новости',
                      'desc' => (string)$item['lead'], 'lead' => (string)$item['lead'], 'news' => true,
                      'blocks' => [['t' => 'article', 'n' => $item]]];
         }
     }
     if ($page === null && isset($DATA['sections'][$path])) {
-        $page = $DATA['sections'][$path] + ['view' => 'section'];
+        $page = $DATA['sections'][$path];
+        if (($page['view'] ?? 'section') !== 'home') $page['view'] = 'section';
         if ($path === '/news') $page['news'] = true;
     }
     if ($page === null) {

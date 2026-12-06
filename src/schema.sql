@@ -1,0 +1,174 @@
+-- Схема CMS «Студия НОВА» (MySQL 8 / MariaDB, utf8mb4)
+SET NAMES utf8mb4;
+
+CREATE TABLE IF NOT EXISTS users (
+  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  login VARCHAR(64) NOT NULL UNIQUE,
+  pass_hash VARCHAR(255) NOT NULL,
+  name VARCHAR(120) NOT NULL DEFAULT '',
+  role ENUM('admin','editor') NOT NULL DEFAULT 'admin',
+  last_login DATETIME NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS settings (
+  k VARCHAR(64) PRIMARY KEY,
+  v MEDIUMTEXT NOT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS pages (
+  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  path VARCHAR(190) NOT NULL UNIQUE,
+  title VARCHAR(255) NOT NULL,
+  crumb VARCHAR(190) NOT NULL DEFAULT '',
+  menu_label VARCHAR(120) NOT NULL DEFAULT '',
+  parent_id INT UNSIGNED NULL,
+  sort INT NOT NULL DEFAULT 0,
+  show_in_menu TINYINT NOT NULL DEFAULT 1,
+  in_header TINYINT NOT NULL DEFAULT 0,   -- ссылка в шапке вне выпадающих меню
+  is_home TINYINT NOT NULL DEFAULT 0,     -- главная страница
+  seg VARCHAR(32) NOT NULL DEFAULT '',    -- сегмент тарифов (mkd/private/biz)
+  description TEXT NULL,
+  lead MEDIUMTEXT NULL,
+  blocks MEDIUMTEXT NULL,                 -- JSON-массив блоков контента
+  status ENUM('draft','published') NOT NULL DEFAULT 'published',
+  updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  KEY idx_parent (parent_id, sort),
+  CONSTRAINT fk_pages_parent FOREIGN KEY (parent_id) REFERENCES pages(id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS news (
+  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  slug VARCHAR(190) NOT NULL UNIQUE,
+  title VARCHAR(255) NOT NULL,
+  kind VARCHAR(32) NOT NULL DEFAULT 'news',
+  news_date DATE NOT NULL,
+  lead MEDIUMTEXT NULL,
+  body MEDIUMTEXT NULL,                   -- JSON-массив абзацев
+  image_id INT UNSIGNED NULL,             -- обложка из media
+  pinned TINYINT NOT NULL DEFAULT 0,
+  status ENUM('draft','published') NOT NULL DEFAULT 'published',
+  views INT UNSIGNED NOT NULL DEFAULT 0,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  KEY idx_date (news_date), KEY idx_kind (kind), KEY idx_pin (pinned)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS news_kinds (
+  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  slug VARCHAR(32) NOT NULL UNIQUE,
+  label VARCHAR(64) NOT NULL,
+  tone VARCHAR(8) NOT NULL DEFAULT 'ok',  -- ok | wn | er
+  sort INT NOT NULL DEFAULT 0
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS tariffs (
+  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  segment VARCHAR(32) NOT NULL,           -- mkd | private | biz | произвольный
+  name VARCHAR(120) NOT NULL,
+  speed SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+  price DECIMAL(10,2) NOT NULL DEFAULT 0,
+  note VARCHAR(255) NOT NULL DEFAULT '',
+  tech VARCHAR(64) NOT NULL DEFAULT '',
+  tech_note VARCHAR(255) NOT NULL DEFAULT '',
+  is_hit TINYINT NOT NULL DEFAULT 0,
+  active TINYINT NOT NULL DEFAULT 1,
+  sort INT NOT NULL DEFAULT 0,
+  KEY idx_seg (segment, active, sort)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS tariff_notes (
+  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  txt VARCHAR(500) NOT NULL,
+  sort INT NOT NULL DEFAULT 0
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS coverage_items (
+  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  name VARCHAR(190) NOT NULL,
+  kind ENUM('town','snt') NOT NULL DEFAULT 'town',
+  note VARCHAR(255) NOT NULL DEFAULT '',
+  sort INT NOT NULL DEFAULT 0,
+  KEY idx_kind (kind, sort)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS faq (
+  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  q VARCHAR(500) NOT NULL,
+  a MEDIUMTEXT NOT NULL,
+  sort INT NOT NULL DEFAULT 0
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS instructions (
+  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  title VARCHAR(255) NOT NULL,
+  steps MEDIUMTEXT NOT NULL,              -- JSON-массив шагов
+  sort INT NOT NULL DEFAULT 0
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS pay_methods (
+  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  title VARCHAR(255) NOT NULL,
+  txt MEDIUMTEXT NOT NULL,
+  sort INT NOT NULL DEFAULT 0
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS connect_steps (
+  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  title VARCHAR(255) NOT NULL,
+  txt MEDIUMTEXT NOT NULL,
+  sort INT NOT NULL DEFAULT 0
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS vacancies (
+  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  title VARCHAR(255) NOT NULL,
+  sub VARCHAR(255) NOT NULL DEFAULT '',
+  intro MEDIUMTEXT NULL,
+  salary VARCHAR(64) NOT NULL DEFAULT '',
+  schedule VARCHAR(64) NOT NULL DEFAULT '',
+  employment VARCHAR(64) NOT NULL DEFAULT '',
+  training VARCHAR(64) NOT NULL DEFAULT '',
+  duties MEDIUMTEXT NULL,                 -- JSON
+  requirements MEDIUMTEXT NULL,           -- JSON
+  conditions MEDIUMTEXT NULL,             -- JSON
+  apply_note MEDIUMTEXT NULL,
+  active TINYINT NOT NULL DEFAULT 1,
+  sort INT NOT NULL DEFAULT 0,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS media (
+  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  filename VARCHAR(190) NOT NULL,         -- имя файла в public/uploads
+  orig_name VARCHAR(255) NOT NULL DEFAULT '',
+  mime VARCHAR(120) NOT NULL DEFAULT '',
+  kind ENUM('image','doc') NOT NULL DEFAULT 'image',
+  size INT UNSIGNED NOT NULL DEFAULT 0,
+  title VARCHAR(255) NOT NULL DEFAULT '',
+  alt VARCHAR(255) NOT NULL DEFAULT '',
+  uploaded_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  KEY idx_kind (kind, uploaded_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS docs (
+  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  title VARCHAR(255) NOT NULL,
+  url VARCHAR(500) NOT NULL,              -- внешняя ссылка или /uploads/файл
+  media_id INT UNSIGNED NULL,
+  sort INT NOT NULL DEFAULT 0
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS leads (
+  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  ip VARCHAR(45) NOT NULL DEFAULT '',
+  name VARCHAR(120) NOT NULL,
+  phone VARCHAR(32) NOT NULL,
+  addr VARCHAR(255) NOT NULL,
+  tariff VARCHAR(190) NOT NULL DEFAULT '',
+  comment TEXT NULL,
+  source VARCHAR(190) NOT NULL DEFAULT '',
+  status ENUM('new','in_work','done','archived') NOT NULL DEFAULT 'new',
+  KEY idx_status (status, created_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

@@ -16,6 +16,20 @@ function plural(int $n, string $a, string $b, string $c): string {
     return $c;
 }
 
+/** Разрешённый подмножество HTML для блоков «html» и rich-текста. */
+function safeHtml(string $s): string
+{
+    $allowed = '<p><br><b><strong><i><em><u><s><a><ul><ol><li><h2><h3><h4><blockquote><table><thead><tbody><tr><td><th><img><span><div><hr><code><pre>';
+    $s = strip_tags($s, $allowed);
+    /* вырезаем обработчики событий и javascript: в оставшихся тегах */
+    $s = preg_replace('~<(\w+)\b([^>]*)>~iu', static function ($m) {
+        $attrs = preg_replace('~\son\w+\s*=\s*("[^"]*"|\'[^\']*\'|[^\s>]+)~i', '', $m[2]);
+        $attrs = preg_replace('~(href|src)\s*=\s*(["\']?)\s*javascript:[^"\'>\s]*\2~i', '$1="#"', (string)$attrs);
+        return '<' . $m[1] . $attrs . '>';
+    }, $s) ?? $s;
+    return $s;
+}
+
 function tpl(string $name, array $vars = []): string {
     global $ROOT, $CFG, $DATA;
     $file = $ROOT . '/templates/' . $name . '.php';
@@ -361,6 +375,13 @@ function vacancy(): string {
 }
 
 /* -------------------------------------------------------------- новости */
+function newsImage(?array $n, string $cls = 'nc-img'): string
+{
+    $img = trim((string)($n['image'] ?? ''));
+    if ($img === '') return '';
+    return '<span class="' . e($cls) . '"><img src="' . e($img) . '" alt="' . e($n['title'] ?? '') . '" loading="lazy"></span>';
+}
+
 function newsFilter(): string {
     global $DATA;
     $o = '<div class="chips rv" role="group" aria-label="Фильтр новостей">'
@@ -381,6 +402,7 @@ function newsList(int $limit = 3): string {
         $kt   = (string)($DATA['news_kinds'][$kind] ?? 'Новость');
         $cls  = $kind === 'alert' ? 'er' : ($kind === 'tech' ? 'wn' : 'ok');
         $o .= '<a class="ncard" data-kind="' . e($kind) . '" href="/news/' . e($n['slug']) . '">'
+            . newsImage($n)
             . '<div class="row"><time datetime="' . e($n['date']) . '">' . dmy((string)$n['date']) . '</time>'
             . '<span class="badge ' . $cls . '">' . e($kt) . '</span></div>'
             . '<h3>' . e($n['title']) . '</h3><p>' . e($n['lead']) . '</p>'
@@ -397,7 +419,8 @@ function article(array $n): string {
     $o = '<div class="card article rv"><div class="row wrap a-meta">'
        . '<time datetime="' . e($n['date']) . '">' . dmy((string)$n['date']) . '</time>'
        . '<span class="badge ' . $cls . '">' . e($kt) . '</span></div>';
-    foreach ((array)$n['body'] as $p) $o .= '<p>' . e($p) . '</p>';
+    $o .= newsImage($n, 'a-img');
+    foreach ((array)$n['body'] as $p) $o .= '<p>' . nl2br(e($p)) . '</p>';
     return $o . '<div class="row wrap a-foot"><a class="btn g sm" href="/news">' . ic('i-chev', 'i back') . 'Все новости</a>'
          . '<a class="btn g sm" href="tel:+74153121111">' . ic('i-ph') . 'Круглосуточная поддержка</a></div></div>';
 }
@@ -536,6 +559,10 @@ function leadform(): string {
 function block(array $b): string {
     switch ((string)($b['t'] ?? '')) {
         case 'text':        return '<div class="card rv">' . (isset($b['h']) ? '<h3>' . e($b['h']) . '</h3>' : '') . '<p>' . nl2br(e($b['p'] ?? '')) . '</p></div>';
+        case 'html':        return '<div class="card rv">' . (isset($b['h']) ? '<h3>' . e($b['h']) . '</h3>' : '') . safeHtml((string)($b['p'] ?? '')) . '</div>';
+        case 'image':       $u = (string)($b['src'] ?? '');
+                            return $u !== '' ? '<figure class="card imgblock rv"><img src="' . e($u) . '" alt="' . e($b['alt'] ?? '') . '" loading="lazy">'
+                                . (isset($b['cap']) && $b['cap'] !== '' ? '<figcaption>' . e($b['cap']) . '</figcaption>' : '') . '</figure>' : '';
         case 'list':        return '<div class="card rv">' . lst((array)($b['items'] ?? []), (string)($b['h'] ?? ''), (string)($b['icon'] ?? 'i-check')) . '</div>';
         case 'table':       return '<div class="card rv">' . tbl((array)($b['rows'] ?? []), (string)($b['h'] ?? ''), (string)($b['note'] ?? '')) . '</div>';
         case 'masthead':    return masthead();
