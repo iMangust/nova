@@ -446,13 +446,11 @@ if ($page === 'coverage') {
     $b .= '<div class="grid g2"><div class="card"><h3>Населённые пункты (' . count($towns) . ')</h3>' . $tbl($towns) . '</div>'
         . '<div class="card"><h3>СНТ (' . count($snts) . ')</h3>' . $tbl($snts) . '</div></div>';
 
-    $b .= '<script>function renameCov(btn){const name=prompt("Новое название:",btn.dataset.name);if(!name)return;'
-        .'const f=document.createElement("form");f.method="post";f.action="/admin/?a=cov-edit";'
-        .'f.innerHTML=\'<?= csrf() ?>\'+'
-        '\'<input type=hidden name=id value="\'+btn.dataset.id+\'">\''
-        '+\'<input type=hidden name=name value="\'+encodeURIComponent(name)+\'">\''
-        '+\'<input type=hidden name=kind value="\'+btn.dataset.kind+\'">\''
-        '+\'<input type=hidden name=sort value="0">\';'
+    $b .= '<script>function renameCov(btn){var name=prompt("Новое название:",btn.dataset.name);if(!name)return;'
+        .'var CSRF=\'' . e(Site::csrfToken()) . '\';'
+        .'var f=document.createElement("form");f.method="post";f.action="/admin/?a=cov-edit";f.style.display="none";'
+        .'function hid(k,v){var i=document.createElement("input");i.type="hidden";i.name=k;i.value=v;f.appendChild(i)}'
+        .'hid("_csrf",CSRF);hid("id",btn.dataset.id);hid("name",name);hid("kind",btn.dataset.kind);hid("sort","0");'
         .'document.body.appendChild(f);f.submit();}</script>';
 
     layout('Зона покрытия', $b, $user, 'coverage');
