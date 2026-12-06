@@ -91,6 +91,25 @@ function covReset() {
   covApply();
 }
 
+/* --- виджет 2ГИС: ленивая подгрузка iframe, если сервис включён --- */
+function gisInit() {
+  var el = $('.gis-widget[data-gis-src]'); if (!el) return;
+  function load() {
+    if (el.dataset.loaded) return;
+    el.dataset.loaded = '1';
+    var f = d.createElement('iframe');
+    f.src = el.dataset.gisSrc; f.loading = 'lazy'; f.title = 'Рейтинг Студии НОВА в 2ГИС';
+    f.setAttribute('allowfullscreen', '');
+    f.style.cssText = 'width:100%;min-height:340px;border:0;border-radius:14px;background:#fff';
+    el.appendChild(f);
+  }
+  if (!('IntersectionObserver' in window)) { load(); return; }
+  var io = new IntersectionObserver(function (en) {
+    en.forEach(function (x) { if (x.isIntersecting) { load(); io.disconnect(); } });
+  }, { rootMargin: '200px' });
+  io.observe(el);
+}
+
 /* --- выпадающее меню: удержание при наведении --- */
 function bindHoverMenu() {
   var fine = window.matchMedia ? window.matchMedia('(hover:hover) and (pointer:fine)') : null;
@@ -134,17 +153,26 @@ d.addEventListener('click', function (e) {
     if (a === 'burger') { e.preventDefault(); nav(!$('#nav').classList.contains('open')); }
     if (a === 'cookie') { e.preventDefault(); LS.s('cookie', 1); var c = $('#cookie'); if (c) c.hidden = true; }
     if (a === 'cov-reset') { e.preventDefault(); covReset(); }
-    if (a === 'max-send') {
-      var box = $('#maxText');
-      copyTxt(t.dataset.text || (box ? box.value : ''));
+    if (a === 'max-send' || a === 'msg-send') {
+      var txt = t.dataset.text || t.dataset.msg;
+      if (!txt) { var box = $('#maxText'); txt = box ? box.value : ''; }
+      copyTxt(txt);
       var scope = t.closest('.job-apply') || t.closest('.card') || d;
-      var n = $('#maxNote', scope) || $('#maxNote');
+      var n = $('#msgNote', scope) || $('#maxNote', scope) || $('#msgNote') || $('#maxNote');
       if (n) n.hidden = false;
+    }
+    if (a === 'msg-pick') {
+      var src = $(t.dataset.msgSrc || '#msgPreset');
+      var msg = src ? src.value : '';
+      copyTxt(msg);
+      var nn = t.closest('.msgw') ? $('#msgNote', t.closest('.msgw')) : $('#msgNote');
+      if (nn) nn.hidden = false;
+      window.open(t.dataset.url, '_blank', 'noopener');
     }
     if (a === 'copy-text') {
       e.preventDefault();
       var s = $(t.dataset.src || '#maxText');
-      if (s) { copyTxt(s.value); var n2 = $('#maxNote'); if (n2) n2.hidden = false; }
+      if (s) { copyTxt(s.value); var n2 = $('#msgNote') || $('#maxNote'); if (n2) n2.hidden = false; }
     }
   }
 
@@ -240,6 +268,7 @@ function init() {
   window.addEventListener('scroll', stuck, { passive: true });
   bindHoverMenu();
   covInit(); covApply();
+  gisInit();
   reveal();
   snow();
 }

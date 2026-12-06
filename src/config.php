@@ -8,9 +8,29 @@ return [
     'address' => '684000, Камчатский край, г. Елизово, ул. Ленина, 29',
     'email' => 'support@elizovotv.ru',
     'max' => [
+        /* официальная ссылка на чат компании в MAX (открывает приложение с контактом) */
         'label' => '+7 (90577) 2-11-11',
-        'url'   => '',
+        'url'   => 'https://max.ru/u/f9LHodD0cOLbtnV6f1m64nvrR--QDQXdAHuIJlz3NzIRTZcFRiVSPxN4LyQ',
         'note'  => 'Ответим в рабочее время: Пн–Пт 10:00–19:00, Сб–Вс 10:00–17:00',
+    ],
+    'messengers' => [
+        'max' => [
+            'label' => '+7 (90577) 2-11-11',
+            'url'   => 'https://max.ru/u/f9LHodD0cOLbtnV6f1m64nvrR--QDQXdAHuIJlz3NzIRTZcFRiVSPxN4LyQ',
+            'note'  => 'Ответим в рабочее время: Пн–Пт 10:00–19:00, Сб–Вс 10:00–17:00',
+            'hint'  => 'Официальный чат компании в MAX',
+        ],
+        'telegram' => ['username' => '', 'enabled' => '1', 'hint' => '', 'bot_token' => '', 'chat_id' => ''],
+    ],
+    'gis2' => [
+        'enabled' => '1',
+        'url'     => 'https://2gis.ru/elizovo/firm/70000001006617806',
+        'org_id'  => '70000001006617806',
+        'city'    => 'elizovo',
+        'widget'  => '0',
+        'map_link' => '1',
+        'badge'   => '1',
+        'rating_note' => 'Оцените нас в 2ГИС — это помогает соседям выбрать провайдера.',
     ],
     'phones' => [
         ['label' => '+7 (41531) 2-11-11', 'tel' => '+74153121111', 'note' => 'Круглосуточная поддержка'],

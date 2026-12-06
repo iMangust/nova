@@ -74,6 +74,31 @@ final class Content
             'address'  => $g('company.address', ''),
             'email'    => $g('company.email', ''),
             'max'      => ['label' => $g('max.label', ''), 'url' => $g('max.url', ''), 'note' => $g('max.note', '')],
+            'messengers' => [
+                'max' => [
+                    'label' => $g('max.label', ''),
+                    'url'   => $g('max.url', ''),
+                    'note'  => $g('max.note', ''),
+                    'hint'  => $g('max.hint', ''),
+                ],
+                'telegram' => [
+                    'username'  => $g('tg.username', ''),
+                    'enabled'   => ($s['tg.enabled'] ?? '1') === '1' ? '1' : '0',
+                    'hint'      => $g('tg.hint', ''),
+                    'bot_token' => $g('tg.bot_token', ''),
+                    'chat_id'   => $g('tg.chat_id', ''),
+                ],
+            ],
+            'gis2'     => [
+                'enabled'      => ($s['gis2.enabled'] ?? '1') === '1' ? '1' : '0',
+                'url'          => $g('gis2.url', ''),
+                'org_id'       => $g('gis2.org_id', ''),
+                'city'         => $g('gis2.city', 'elizovo'),
+                'widget'       => ($s['gis2.widget'] ?? '0') === '1' ? '1' : '0',
+                'map_link'     => ($s['gis2.map_link'] ?? '1') === '1' ? '1' : '0',
+                'badge'        => ($s['gis2.badge'] ?? '1') === '1' ? '1' : '0',
+                'rating_note'  => $g('gis2.rating_note', ''),
+            ],
             'phones'   => $phones ?: [['label' => '', 'tel' => '', 'note' => '']],
             'hours'    => $hours,
             'footer'   => [

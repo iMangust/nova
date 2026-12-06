@@ -40,9 +40,11 @@ function tpl(string $name, array $vars = []): string {
     return (string)ob_get_clean();
 }
 
-/* ------------------------------------------------------------------ MAX */
-function maxUrl(): string { global $CFG; $u = trim((string)($CFG['max']['url'] ?? '')); return $u !== '' ? $u : 'https://max.ru/'; }
-function maxReady(): bool { global $CFG; return trim((string)($CFG['max']['url'] ?? '')) !== ''; }
+/* ---------------------------------------------------- мессенджеры (MAX) */
+require_once __DIR__ . '/Messengers.php';
+
+function maxUrl(): string { $u = Messengers::primaryUrl(); return $u !== '' ? $u : 'https://max.ru/'; }
+function maxReady(): bool { return trim((string)(Messengers::cfg()['max']['url'] ?? '')) !== ''; }
 function maxText(array $r): string {
     $l = ['Заявка на подключение — Студия НОВА'];
     foreach (['name' => 'Имя', 'phone' => 'Телефон', 'addr' => 'Адрес', 'tariff' => 'Тариф', 'comment' => 'Комментарий'] as $k => $t) {
@@ -50,16 +52,16 @@ function maxText(array $r): string {
     }
     return implode("\n", $l);
 }
-function maxcard(): string {
+/** Блок «Написать нам»: виджет выбора мессенджера (MAX / Telegram / звонок). */
+function maxcard(): string
+{
     global $CFG;
-    $m = (array)($CFG['max'] ?? []);
-    $o = '<div class="card rv"><h3>Написать нам в MAX</h3>'
-       . '<p class="fnote">Откроется чат «Студии НОВА» — допишите адрес и отправьте сообщение. ' . e($m['note'] ?? '') . '</p>'
-       . '<div class="row wrap">'
-       . '<a class="btn g" data-act="max-send" data-text="Здравствуйте! Хочу подключить услуги «Студии НОВА». Мой адрес: " href="' . e(maxUrl()) . '" target="_blank" rel="noopener">' . ic('i-bolt') . 'Открыть чат MAX</a>'
-       . '<a class="btn g" href="tel:' . e($CFG['phones'][1]['tel']) . '">' . ic('i-ph') . 'Позвонить в офис</a></div>';
-    if (!maxReady()) $o .= '<p class="fnote">Если чат не открылся, найдите в MAX номер ' . e($m['label'] ?? '') . '.</p>';
-    return $o . '<p class="fnote" id="maxNote" hidden>Текст скопирован — вставьте его в чат MAX и отправьте.</p></div>';
+    $m = Messengers::cfg();
+    $note = trim((string)($m['max']['note'] ?? ''));
+    return Messengers::widget(['p' => 'Откроется выбранный чат — текст сообщения уже подготовлен и скопирован.'
+                                    . ($note !== '' ? ' ' . $note : ''),
+                               'preset' => "Здравствуйте! Хочу подключить услуги «Студии НОВА». Мой адрес: ",
+                               'note'   => $note ?: 'Не хотите ждать ответа? Позвоните на круглосуточную поддержку.']);
 }
 
 /* ------------------------------------------- главный блок-визитка (home) */
@@ -389,9 +391,9 @@ function vacancy(): string {
        . '<div class="row wrap">'
        . '<a class="btn" href="' . e($mail) . '">' . ic('i-mail') . 'Отправить резюме</a>'
        . '<a class="btn g" href="tel:' . e($CFG['phones'][1]['tel']) . '">' . ic('i-ph') . 'Позвонить в офис</a>'
-       . '<a class="btn g" data-act="max-send" data-text="Здравствуйте! Хочу откликнуться на вакансию «Специалист технической поддержки». Меня зовут: " href="' . e(maxUrl()) . '" target="_blank" rel="noopener">' . ic('i-bolt') . 'Написать в MAX</a>'
+       . Messengers::buttons("Здравствуйте! Хочу откликнуться на вакансию «" . (string)$v['title'] . "». Меня зовут: ")
        . '</div>'
-       . '<p class="fnote" id="maxNote" hidden>Текст скопирован — вставьте его в чат MAX и отправьте.</p>'
+       . '<p class="fnote" id="msgNote" hidden>Текст скопирован — вставьте его в чат и отправьте.</p>'
        . '<p class="fnote">Почта для резюме: <a href="mailto:' . e($CFG['email']) . '">' . e($CFG['email']) . '</a> · офис: Елизово, ул. Ленина, 29.</p>'
        . '</div></div>';
     return $o;
@@ -467,8 +469,16 @@ function gisWidget(): string {
        . '<a class="btn sm" href="' . e($rate) . '" target="_blank" rel="noopener">' . ic('i-star') . 'Оценить в 2ГИС</a>'
        . '<a class="btn g sm" href="' . e($url) . '" target="_blank" rel="noopener">' . ic('i-doc') . 'Карточка компании</a>';
     if ($map !== '') $o .= '<a class="btn g sm" href="' . e($map) . '" target="_blank" rel="noopener">' . ic('i-globe') . 'Открыть карту</a>';
-    $o .= '</div><p class="fnote">Рейтинг обновляется в 2ГИС — блок ниже подгружает виджет, если сервис доступен.</p>'
-        . '<script type="application/ld+json">'
+    $o .= '</div>';
+
+    /* iframe-виджет рейтинга: включается отдельно, ссылки работают в любом случае */
+    if (($g['widget'] ?? '0') === '1') {
+        $src = 'https://widgets.suggest.2gis.ru/v1/ratings/widget.html?id=' . rawurlencode($org)
+             . '&region=' . rawurlencode($city) . '&theme=light';
+        $o .= '<p class="fnote">Виджет с оценками подгружается с серверов 2ГИС, когда вы доскроллите до него.</p>'
+            . '<div class="gis-widget" data-gis-src="' . e($src) . '"></div>';
+    }
+    $o .= '<script type="application/ld+json">'
         . json_encode([
             '@context' => 'https://schema.org', '@type' => 'Organization',
             'name' => $CFG['legal'] ?? ($CFG['name'] ?? ''), 'url' => $url, 'sameAs' => [$url],
@@ -477,14 +487,6 @@ function gisWidget(): string {
                           'postalCode' => '684000', 'addressCountry' => 'RU'],
         ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)
         . '</script></div>';
-
-    /* iframe-виджет: если 2ГИС изменит формат — блок просто не отобразится, ссылки ниже останутся */
-    if (($g['widget'] ?? '1') === '1') {
-        $src = 'https://widgets.suggest.2gis.ru/v1/ratings/widget.html?id=70000001&region=' . rawurlencode($city)
-             . '&org_id=' . $org . '&theme=light&position=bottom-right';
-        $o = '<noscript style="display:contents">' . $o . '</noscript>'
-           . '<div class="gis-widget" data-gis-src="' . e($src) . '"></div>';
-    }
     return $o;
 }
 
@@ -495,9 +497,12 @@ function contacts(): string {
         $o .= '<a class="citem" href="tel:' . e($p['tel']) . '"><span class="ic">' . ic('i-ph') . '</span>'
             . '<span class="grow"><b>' . e($p['label']) . '</b><small>' . e($p['note']) . '</small></span>' . ic('i-chev', 'i cv') . '</a>';
     }
-    $o .= '<a class="citem" href="' . e(maxUrl()) . '" target="_blank" rel="noopener" data-act="max-send" data-text="Здравствуйте! У меня вопрос по услугам «Студии НОВА».">'
-        . '<span class="ic">' . ic('i-bolt') . '</span><span class="grow"><b>' . e($CFG['max']['label']) . '</b><small>Мы в MAX — напишите нам</small></span>' . ic('i-chev', 'i cv') . '</a>'
-        . '<a class="citem" href="mailto:' . e($CFG['email']) . '"><span class="ic">' . ic('i-mail') . '</span>'
+    foreach (Messengers::channels() as $c) {
+        $o .= '<a class="citem" href="' . e($c['url']) . '" target="_blank" rel="noopener">'
+            . '<span class="ic">' . ic($c['id'] === 'tg' ? 'i-tg' : 'i-bolt') . '</span>'
+            . '<span class="grow"><b>Мы в ' . e($c['name']) . '</b><small>' . e($c['hint']) . '</small></span>' . ic('i-chev', 'i cv') . '</a>';
+    }
+    $o .= '<a class="citem" href="mailto:' . e($CFG['email']) . '"><span class="ic">' . ic('i-mail') . '</span>'
         . '<span class="grow"><b>' . e($CFG['email']) . '</b><small>Почта поддержки</small></span>' . ic('i-chev', 'i cv') . '</a>'
         . '<div class="citem"><span class="ic">' . ic('i-pin') . '</span><span class="grow"><b>' . e($CFG['address']) . '</b><small>Офис компании</small></span></div>'
         . '</div>';
@@ -653,6 +658,7 @@ function block(array $b): string {
         case 'cta':         return cta($b);
         case 'form':        return leadform();
         case 'max':         return maxcard();
+        case 'msg':         return Messengers::widget($b);
     }
     return '';
 }

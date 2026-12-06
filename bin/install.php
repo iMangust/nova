@@ -48,6 +48,10 @@ function install(?PDO $pdo = null): array
     $setIfEmpty('site.debug', !empty($cfg['debug']) ? '1' : '0');
     $setIfEmpty('site.snow',  !empty($cfg['snow'])  ? '1' : '0');
     foreach (['label','url','note'] as $k) $setIfEmpty('max.' . $k, (string)($cfg['max'][$k] ?? ''));
+    /* если max.url был пуст в старых набросках — подставляем официальную ссылку на чат */
+    if (trim((string)($cfg['max']['url'] ?? '')) === '') {
+        $st->execute(['max.url', 'https://max.ru/u/f9LHodD0cOLbtnV6f1m64nvrR--QDQXdAHuIJlz3NzIRTZcFRiVSPxN4LyQ']);
+    }
     foreach ((array)($cfg['phones'] ?? []) as $i => $p) $setIfEmpty('phone.' . $i, $p);
     foreach ((array)($cfg['hours'] ?? []) as $i => $h)  $setIfEmpty('hour.' . $i, array_values($h));
     $setIfEmpty('company_card', $data['company_card'] ?? []);
@@ -60,7 +64,17 @@ function install(?PDO $pdo = null): array
     $setIfEmpty('gis2.org_id', '70000001006617806');
     $setIfEmpty('gis2.city', 'elizovo');
     $setIfEmpty('gis2.badge', '1');
+    $setIfEmpty('gis2.enabled', '1');
+    $setIfEmpty('gis2.map_link', '1');
+    $setIfEmpty('gis2.widget', '0');
     $setIfEmpty('gis2.rating_note', 'Оцените нас в 2ГИС — это помогает соседям выбрать провайдера.');
+    /* мессенджеры: MAX (ссылка-приглашение из приложения) + Telegram (опционально) */
+    $setIfEmpty('max.hint', 'Официальный чат компании в MAX');
+    $setIfEmpty('tg.username', '');
+    $setIfEmpty('tg.enabled', '1');
+    $setIfEmpty('tg.hint', 'Быстрый ответ в рабочее время');
+    $setIfEmpty('tg.bot_token', '');
+    $setIfEmpty('tg.chat_id', '');
     $log[] = 'Настройки сайта перенесены.';
 
     if ((int)$pdo->query('SELECT COUNT(*) FROM news_kinds')->fetchColumn() === 0) {
