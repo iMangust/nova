@@ -1,7 +1,8 @@
 <?php
 declare(strict_types=1);
 /* Инициализация базы CMS: схема + перенос контента из статичных набросков.
-   Запуск: php bin/install.php  (или браузером через /admin/install.php) */
+   Идемпотентен: существующие записи не перезаписывает.
+   Запуск: php bin/install.php */
 
 $ROOT = dirname(__DIR__);
 require $ROOT . '/src/Db.php';
@@ -10,6 +11,7 @@ function install(?PDO $pdo = null): array
 {
     global $ROOT;
     $log = [];
+    $pdo0 = Db::pdo(); $pdo0->exec('SET FOREIGN_KEY_CHECKS=0');
     $pdo = $pdo ?: Db::pdo();
 
     /* 1. Схема */
@@ -17,19 +19,22 @@ function install(?PDO $pdo = null): array
     foreach (array_filter(array_map('trim', explode(';', $sql))) as $stmt) {
         if ($stmt !== '') $pdo->exec($stmt);
     }
-    $log[] = 'Схема создана.';
+    /* мягкие миграции для существующих установок */
+    try { $pdo->exec("ALTER TABLE leads ADD COLUMN IF NOT EXISTS note VARCHAR(255) NOT NULL DEFAULT ''"); } catch (Throwable) {}
+    $log[] = 'Схема создана / проверена.';
 
+    /* 2. Единственный администратор (роли не разделяются) */
     $cnt = (int)$pdo->query('SELECT COUNT(*) FROM users')->fetchColumn();
     if ($cnt === 0) {
         $pass = getenv('NOVA_ADMIN_PASS') ?: 'nova-admin-2026';
         $pdo->prepare('INSERT INTO users (login, pass_hash, name, role) VALUES (?,?,?,?)')
             ->execute(['admin', password_hash($pass, PASSWORD_DEFAULT), 'Администратор', 'admin']);
-        $log[] = 'Создан пользователь admin (пароль: ' . $pass . '). Смените его в разделе «Пользователи»!';
+        $log[] = 'Создан пользователь admin (пароль: ' . $pass . '). Смените его в разделе «Профиль»!';
     } else {
         $log[] = 'Пользователи уже есть — пропускаю создание admin.';
     }
 
-    /* 2. Перенос контента из набросков */
+    /* 3. Перенос контента из набросков */
     $cfg  = require $ROOT . '/src/config.php';
     $data = require $ROOT . '/src/content.php';
 
@@ -49,6 +54,13 @@ function install(?PDO $pdo = null): array
     $setIfEmpty('iptv', $data['iptv'] ?? []);
     $setIfEmpty('ktv',  $data['ktv'] ?? []);
     $setIfEmpty('segments', $data['segments'] ?? []);
+
+    /* 2ГИС — карточка компании (по умолчанию подставлена наша организация) */
+    $setIfEmpty('gis2.url', 'https://2gis.ru/elizovo/firm/70000001006617806');
+    $setIfEmpty('gis2.org_id', '70000001006617806');
+    $setIfEmpty('gis2.city', 'elizovo');
+    $setIfEmpty('gis2.badge', '1');
+    $setIfEmpty('gis2.rating_note', 'Оцените нас в 2ГИС — это помогает соседям выбрать провайдера.');
     $log[] = 'Настройки сайта перенесены.';
 
     if ((int)$pdo->query('SELECT COUNT(*) FROM news_kinds')->fetchColumn() === 0) {
@@ -59,95 +71,72 @@ function install(?PDO $pdo = null): array
         $log[] = 'Категории новостей: добавлены.';
     }
 
-    $fill = static function (string $table, callable $rows) use ($pdo, &$log): void {
-        if ((int)$pdo->query('SELECT COUNT(*) FROM ' . $table)->fetchColumn() > 0) return;
-        $n = 0;
-        foreach ($rows() as $r) { $pdo->exec($r); $n++; }
-        if ($n) $log[] = "$table: добавлено записей — $n.";
+    /* массовое заполнение таблицы подготовленными запросами, только если она пуста */
+    $fill = static function (string $table, array $rows) use ($pdo, &$log): void {
+        if (!$rows || (int)$pdo->query('SELECT COUNT(*) FROM ' . $table)->fetchColumn() > 0) return;
+        $cols = array_keys($rows[0]);
+        $ph = '(' . implode(',', array_fill(0, count($cols), '?')) . ')';
+        $q = $pdo->prepare('INSERT INTO `' . $table . '` (`' . implode('`,`', $cols) . '`) VALUES ' . $ph);
+        foreach ($rows as $r) $q->execute(array_values($r));
+        $log[] = "$table: добавлено записей — " . count($rows) . '.';
     };
 
-    $esc = static fn($s) => $pdo->quote((string)$s);
+    $jenc = static fn(array $a): string => json_encode($a, JSON_UNESCAPED_UNICODE);
 
-    $fill('news', static function () use ($data, $esc) {
-        $out = [];
-        foreach ((array)($data['news'] ?? []) as $n) {
-            $out[] = sprintf(
-                'INSERT INTO news (slug,title,kind,news_date,lead,body) VALUES (%s,%s,%s,%s,%s,%s)',
-                $esc($n['slug']), $esc($n['title']), $esc($n['kind'] ?? 'news'), $esc($n['date']),
-                $esc($n['lead'] ?? ''), $esc(json_encode((array)($n['body'] ?? []), JSON_UNESCAPED_UNICODE)));
+    $fill('news', array_map(static fn(array $n): array => [
+        'slug' => (string)$n['slug'], 'title' => (string)$n['title'], 'kind' => (string)($n['kind'] ?? 'news'),
+        'news_date' => (string)$n['date'], 'lead' => (string)($n['lead'] ?? ''),
+        'body' => $jenc((array)($n['body'] ?? [])),
+    ], (array)($data['news'] ?? [])));
+
+    $trows = [];
+    foreach ((array)($data['tariffs'] ?? []) as $seg => $list) {
+        $i = 0;
+        foreach ($list as $t) {
+            $trows[] = ['segment' => (string)$seg, 'name' => (string)($t['n'] ?? ''), 'speed' => (int)($t['speed'] ?? 0),
+                'price' => (float)($t['price'] ?? 0), 'note' => (string)($t['note'] ?? ''),
+                'tech' => (string)($t['tech'] ?? ''), 'tech_note' => (string)($t['tech_note'] ?? ''),
+                'is_hit' => !empty($t['hit']) ? 1 : 0, 'sort' => $i++];
         }
-        return $out;
-    });
+    }
+    $fill('tariffs', $trows);
 
-    $fill('tariffs', static function () use ($data, $esc) {
-        $out = [];
-        foreach ((array)($data['tariffs'] ?? []) as $seg => $list) {
-            $i = 0;
-            foreach ($list as $t) {
-                $out[] = sprintf('INSERT INTO tariffs (segment,name,speed,price,note,tech,tech_note,is_hit,sort) VALUES (%s,%s,%d,%s,%s,%s,%s,%d,%d)',
-                    $esc($seg), $esc($t['n']), (int)$t['speed'], (float)$t['price'], $esc($t['note'] ?? ''),
-                    $esc($t['tech'] ?? ''), $esc($t['tech_note'] ?? ''), !empty($t['hit']) ? 1 : 0, $i++);
-            }
-        }
-        return $out;
-    });
+    $fill('tariff_notes', array_map(static fn(string $t, int $i): array => ['txt' => $t, 'sort' => $i],
+        array_values((array)($data['tariff_notes'] ?? [])), array_keys((array)($data['tariff_notes'] ?? []))));
 
-    $fill('tariff_notes', static function () use ($data, $esc) {
-        $out = []; $i = 0;
-        foreach ((array)($data['tariff_notes'] ?? []) as $t) $out[] = 'INSERT INTO tariff_notes (txt,sort) VALUES (' . $esc($t) . ",$i++)";
-        return $out;
-    });
+    $crows = []; $ci = 0;
+    foreach (['towns' => 'town', 'snt' => 'snt'] as $key => $kind)
+        foreach ((array)($data['coverage'][$key] ?? []) as $n)
+            $crows[] = ['name' => (string)$n, 'kind' => $kind, 'sort' => $ci++];
+    $fill('coverage_items', $crows);
 
-    $fill('coverage_items', static function () use ($data, $esc) {
-        $out = []; $i = 0;
-        foreach (['towns' => 'town', 'snt' => 'snt'] as $key => $kind) {
-            foreach ((array)($data['coverage'][$key] ?? []) as $n) $out[] = 'INSERT INTO coverage_items (name,kind,sort) VALUES (' . $esc($n) . ",$kind," . $i++ . ')';
-        }
-        return $out;
-    });
+    $fill('faq', array_map(static fn(array $f, int $i): array => ['q' => (string)$f[0], 'a' => (string)$f[1], 'sort' => $i],
+        array_values((array)($data['faq'] ?? [])), array_keys((array)($data['faq'] ?? []))));
 
-    $fill('faq', static function () use ($data, $esc) {
-        $out = []; $i = 0;
-        foreach ((array)($data['faq'] ?? []) as $f) $out[] = 'INSERT INTO faq (q,a,sort) VALUES (' . $esc($f[0]) . ',' . $esc($f[1]) . ',' . $i++ . ')';
-        return $out;
-    });
+    $fill('instructions', array_map(static fn(array $x, int $i): array => ['title' => (string)$x[0],
+        'steps' => $jenc((array)$x[1]), 'sort' => $i],
+        array_values((array)($data['instructions'] ?? [])), array_keys((array)($data['instructions'] ?? []))));
 
-    $fill('instructions', static function () use ($data, $esc) {
-        $out = []; $i = 0;
-        foreach ((array)($data['instructions'] ?? []) as $x) $out[] = 'INSERT INTO instructions (title,steps,sort) VALUES (' . $esc($x[0]) . ',' . $esc(json_encode((array)$x[1], JSON_UNESCAPED_UNICODE)) . ',' . $i++ . ')';
-        return $out;
-    });
+    $fill('pay_methods', array_map(static fn(array $x, int $i): array => ['title' => (string)$x[0], 'txt' => (string)$x[1], 'sort' => $i],
+        array_values((array)($data['pay_methods'] ?? [])), array_keys((array)($data['pay_methods'] ?? []))));
 
-    $fill('pay_methods', static function () use ($data, $esc) {
-        $out = []; $i = 0;
-        foreach ((array)($data['pay_methods'] ?? []) as $x) $out[] = 'INSERT INTO pay_methods (title,txt,sort) VALUES (' . $esc($x[0]) . ',' . $esc($x[1]) . ',' . $i++ . ')';
-        return $out;
-    });
+    $fill('connect_steps', array_map(static fn(array $x, int $i): array => ['title' => (string)$x[0], 'txt' => (string)$x[1], 'sort' => $i],
+        array_values((array)($data['steps'] ?? [])), array_keys((array)($data['steps'] ?? []))));
 
-    $fill('connect_steps', static function () use ($data, $esc) {
-        $out = []; $i = 0;
-        foreach ((array)($data['steps'] ?? []) as $x) $out[] = 'INSERT INTO connect_steps (title,txt,sort) VALUES (' . $esc($x[0]) . ',' . $esc($x[1]) . ',' . $i++ . ')';
-        return $out;
-    });
+    $fill('docs', array_map(static fn(array $d, int $i): array => ['title' => (string)$d[0], 'url' => (string)$d[1], 'sort' => $i],
+        array_values((array)($cfg['docs'] ?? [])), array_keys((array)($cfg['docs'] ?? []))));
 
-    $fill('docs', static function () use ($cfg, $esc) {
-        $out = []; $i = 0;
-        foreach ((array)($cfg['docs'] ?? []) as $d) $out[] = 'INSERT INTO docs (title,url,sort) VALUES (' . $esc($d[0]) . ',' . $esc($d[1]) . ',' . $i++ . ')';
-        return $out;
-    });
-
-    $fill('vacancies', static function () use ($data, $esc) {
-        $v = (array)($data['vacancy'] ?? []);
-        if (!$v) return [];
+    $v = (array)($data['vacancy'] ?? []);
+    if ($v) {
         $meta = (array)($v['meta'] ?? []);
-        return [sprintf('INSERT INTO vacancies (title,sub,intro,salary,schedule,employment,training,duties,requirements,conditions,apply_note) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)',
-            $esc($v['title'] ?? ''), $esc($v['sub'] ?? ''), $esc($v['intro'] ?? ''),
-            $esc($meta[0][0] ?? ''), $esc($meta[1][0] ?? ''), $esc($meta[2][0] ?? ''), $esc($meta[3][0] ?? ''),
-            $esc(json_encode((array)($v['duties'] ?? []), JSON_UNESCAPED_UNICODE)),
-            $esc(json_encode((array)($v['requirements'] ?? []), JSON_UNESCAPED_UNICODE)),
-            $esc(json_encode((array)($v['conditions'] ?? []), JSON_UNESCAPED_UNICODE)),
-            $esc($v['apply_note'] ?? ''))];
-    });
+        $fill('vacancies', [[
+            'title' => (string)($v['title'] ?? ''), 'sub' => (string)($v['sub'] ?? ''), 'intro' => (string)($v['intro'] ?? ''),
+            'salary' => (string)($meta[0][0] ?? ''), 'schedule' => (string)($meta[1][0] ?? ''),
+            'employment' => (string)($meta[2][0] ?? ''), 'training' => (string)($meta[3][0] ?? ''),
+            'duties' => $jenc((array)($v['duties'] ?? [])), 'requirements' => $jenc((array)($v['requirements'] ?? [])),
+            'conditions' => $jenc((array)($v['conditions'] ?? [])), 'apply_note' => (string)($v['apply_note'] ?? ''),
+        ]]);
+    }
 
     /* Страницы: берём path из sections набросков, строим дерево по префиксам URL. */
     if ((int)$pdo->query('SELECT COUNT(*) FROM pages')->fetchColumn() === 0) {
@@ -170,18 +159,19 @@ function install(?PDO $pdo = null): array
             }
             $ins->execute([$path, $sec['title'] ?? $path, $sec['crumb'] ?? '', $parent, $order++,
                 $sec['seg'] ?? '', $sec['desc'] ?? '', $sec['lead'] ?? '',
-                json_encode((array)($sec['blocks'] ?? []), JSON_UNESCAPED_UNICODE), $menuLabel]);
+                $jenc((array)($sec['blocks'] ?? [])), $menuLabel]);
             $ids[$path] = (int)$pdo->lastInsertId();
         }
-        $pdo->exec("INSERT INTO pages (path,title,crumb,parent_id,sort,is_home,description,lead,blocks,show_in_menu)
-                    VALUES ('/','Интернет и телевидение в Елизово — Студия НОВА','',0,-1,1,
-                    'Домашний интернет до 500 Мбит/с, кабельное ТВ более 50 каналов и интерактивное ТВ IPTVPORTAL без авторизации на любом тарифе.',
-                    '', NULL, 0)");
+        $pdo->prepare("INSERT INTO pages (path,title,crumb,parent_id,sort,is_home,description,lead,blocks,show_in_menu)
+                       VALUES ('/',?,'',0,-1,1,?, '', NULL, 0)")
+            ->execute(['Интернет и телевидение в Елизово — Студия НОВА',
+                'Домашний интернет до 500 Мбит/с, кабельное ТВ более 50 каналов и интерактивное ТВ IPTVPORTAL без авторизации на любом тарифе.']);
         $log[] = 'Страниц создано: ' . (count($paths) + 1) . '.';
     } else {
         $log[] = 'Страницы уже есть — пропускаю.';
     }
 
+    $pdo0->exec('SET FOREIGN_KEY_CHECKS=1');
     return $log;
 }
 
