@@ -1,0 +1,26 @@
+/* Студия НОВА — токены сайта. WEB-палитра брендбука + фирменные цвета. */
+:root{
+  --brand-blue:#0075C1; --brand-orange:#FF9005;
+  --amber:#FBD942; --amber2:#FDE87A; --amber3:#E8C231; --cyan:#2AA9CF; --petrol:#073C55;
+  --deep:#052E40; --abyss:#04222F; --mint:#3ECF8E; --red:#E8402E;
+
+  --bg:#EEF6FA; --bg2:#FFFFFF; --bg3:#E2EFF5; --card:#FFFFFF; --glass:rgba(255,255,255,.92);
+  --ink:#062F42; --muted:#3E6377; --dim:#5C7E8E;
+  --line:rgba(7,60,85,.13); --line2:rgba(7,60,85,.24);
+  --accent:#0075C1; --accent-ink:#0075C1; --ok:#0E7A4F; --warn:#A85F00; --err:#C23A20; --focus:#0075C1;
+
+  --ts:1; --wrap:1280px; --gut:clamp(16px,3vw,32px); --head-h:140px;
+  --r-lg:20px; --r:16px; --r-sm:12px;
+  --sh:0 10px 28px rgba(7,60,85,.10); --sh2:0 20px 46px rgba(7,60,85,.16);
+  --font:"Helios CondC","HeliosCondC","Roboto Condensed","Arial Narrow","Liberation Sans Narrow",system-ui,Arial,sans-serif;
+}
+html[data-theme="night"]{
+  --bg:#04222F; --bg2:#062B3C; --bg3:#073C55; --card:rgba(9,64,90,.62); --glass:rgba(5,40,56,.92);
+  --ink:#EAF4F6; --muted:#B7CBD3; --dim:#8AA6B2;
+  --line:rgba(234,244,246,.14); --line2:rgba(234,244,246,.26);
+  --accent:#FBD942; --accent-ink:#FBD942; --ok:#3ECF8E; --warn:#FFA43D; --err:#FF8A6B; --focus:#2AA9CF;
+  --sh:0 12px 34px rgba(2,14,20,.5); --sh2:0 22px 52px rgba(2,14,20,.62);
+}
+html[data-text="lg"]{--ts:1.16} html[data-text="xl"]{--ts:1.34}
+@font-face{font-family:"Helios CondC";src:url(/assets/fonts/helioscondc-regular.woff2) format("woff2");font-weight:400;font-style:normal;font-display:swap}
+@font-face{font-family:"Helios CondC";src:url(/assets/fonts/helioscondc-bold.woff2) format("woff2");font-weight:700;font-style:normal;font-display:swap}
