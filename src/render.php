@@ -295,11 +295,32 @@ function tvchoose(): string {
 }
 
 /* --------------------------------------------------------- зона покрытия */
+/** Глубокая ссылка в карточку компании на карте 2ГИС с подсвеченным адресом. */
+function gisMapUrl(string $query): string
+{
+    global $CFG;
+    $g = (array)($CFG['gis2'] ?? []);
+    if (($g['map_link'] ?? '1') !== '1') return '';
+    $city = trim((string)($g['city'] ?? 'elizovo')) ?: 'elizovo';
+    $q = str_replace(['"', "\n", "\r"], '', $query);
+    return 'https://2gis.ru/' . rawurlencode($city) . '/search/' . rawurlencode($q) . '?m=41/53.21/52.96';
+}
+
 function covGroup(string $title, array $items, string $kind): string {
+    global $CFG;
+    $link = gisMapUrl('');
     $o = '<div class="cov-g"><div class="cov-gh"><span class="lbl">' . e($title) . '</span>'
        . '<span class="cov-n">' . count($items) . '</span></div><div class="cov-list">';
     foreach ($items as $v) {
-        $o .= '<span class="cov-item" data-kind="' . e($kind) . '">' . ic($kind === 'snt' ? 'i-leaf' : 'i-pin') . e($v) . '</span>';
+        $name = trim((string)$v);
+        $short = preg_replace('~^(СНТ|с\.?\s*п\.?)\s*[«"]?~u', '', $name) ?? $name;
+        $short = rtrim($short, '»" ');
+        $href = $link !== '' ? gisMapUrl($short . ', Елизово') : '';
+        $icn = ic($kind === 'snt' ? 'i-leaf' : 'i-pin');
+        $o .= $href !== ''
+            ? '<a class="cov-item" data-kind="' . e($kind) . '" href="' . e($href) . '" target="_blank" rel="noopener"'
+              . ' title="Показать «' . e($name) . '» на карте 2ГИС">' . $icn . e($name) . '<svg class="i go" aria-hidden="true"><use href="#i-ext"/></svg></a>'
+            : '<span class="cov-item" data-kind="' . e($kind) . '">' . $icn . e($name) . '</span>';
     }
     return $o . '</div></div>';
 }
@@ -325,7 +346,9 @@ function coverage(): string {
        . '</div></div>';
     $o .= covGroup('Населённые пункты', $towns, 'town');
     $o .= covGroup('Садовые товарищества', $snt, 'snt');
-    $o .= '<div class="empty" id="covEmpty" hidden>' . ic('i-info') . '<p>Ничего не найдено. Попробуйте другое название или оставьте заявку — проверим адрес индивидуально.</p></div>';
+    $hint = gisMapUrl('') !== '' ? '<p class="cov-hint">' . ic('i-ext')
+        . 'Нажмите на населённый пункт — он откроется на карте 2ГИС с зоной нашего покрытия.</p>' : '';
+    $o .= $hint . '<div class="empty" id="covEmpty" hidden>' . ic('i-info') . '<p>Ничего не найдено. Попробуйте другое название или оставьте заявку — проверим адрес индивидуально.</p></div>';
     return $o . '<p class="fnote">Список не исчерпывающий: сеть развивается, новые адреса подключаем постоянно. В частном секторе и СНТ подключение выполняется после обследования адреса — способ прокладки линии и стоимость работ определяются индивидуально. NOVA 500 доступен при наличии технической возможности, например по технологии xPON.</p></div>';
 }
 
@@ -426,6 +449,45 @@ function article(array $n): string {
 }
 
 /* ------------------------------------------------------------- контакты */
+/** Виджет 2ГИС: карточка организации, кнопка «Оцените нас» и ссылка на карту. */
+function gisWidget(): string {
+    global $CFG;
+    $g = (array)($CFG['gis2'] ?? []);
+    if (($g['enabled'] ?? '1') !== '1') return '';
+    $url  = trim((string)($g['url'] ?? '')) ?: 'https://2gis.ru/elizovo/firm/70000001006617806';
+    $city = trim((string)($g['city'] ?? 'elizovo')) ?: 'elizovo';
+    $org  = preg_replace('~\D+~', '', (string)($g['org_id'] ?? '')) ?: '70000001006617806';
+    $rate = 'https://2gis.ru/' . rawurlencode($city) . '/rates/create?orgId=' . $org;
+    $map  = gisMapUrl('');
+    $note = trim((string)($g['rating_note'] ?? '')) ?: 'Поставьте оценку в 2ГИС — это помогает соседям выбрать провайдера.';
+
+    $o = '<div class="card gis rv"><div class="gis-h"><span class="gis-ic">' . ic('i-pin') . '</span>'
+       . '<div class="grow"><h3>Мы в 2ГИС</h3><p>' . e($note) . ' Оценки и отзывы видны прямо на карте.</p></div>'
+       . '</div><div class="gis-btns">'
+       . '<a class="btn sm" href="' . e($rate) . '" target="_blank" rel="noopener">' . ic('i-star') . 'Оценить в 2ГИС</a>'
+       . '<a class="btn g sm" href="' . e($url) . '" target="_blank" rel="noopener">' . ic('i-doc') . 'Карточка компании</a>';
+    if ($map !== '') $o .= '<a class="btn g sm" href="' . e($map) . '" target="_blank" rel="noopener">' . ic('i-globe') . 'Открыть карту</a>';
+    $o .= '</div><p class="fnote">Рейтинг обновляется в 2ГИС — блок ниже подгружает виджет, если сервис доступен.</p>'
+        . '<script type="application/ld+json">'
+        . json_encode([
+            '@context' => 'https://schema.org', '@type' => 'Organization',
+            'name' => $CFG['legal'] ?? ($CFG['name'] ?? ''), 'url' => $url, 'sameAs' => [$url],
+            'address' => ['@type' => 'PostalAddress', 'streetAddress' => 'ул. Ленина, 29',
+                          'addressLocality' => $CFG['city'] ?? 'Елизово', 'addressRegion' => 'Камчатский край',
+                          'postalCode' => '684000', 'addressCountry' => 'RU'],
+        ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)
+        . '</script></div>';
+
+    /* iframe-виджет: если 2ГИС изменит формат — блок просто не отобразится, ссылки ниже останутся */
+    if (($g['widget'] ?? '1') === '1') {
+        $src = 'https://widgets.suggest.2gis.ru/v1/ratings/widget.html?id=70000001&region=' . rawurlencode($city)
+             . '&org_id=' . $org . '&theme=light&position=bottom-right';
+        $o = '<noscript style="display:contents">' . $o . '</noscript>'
+           . '<div class="gis-widget" data-gis-src="' . e($src) . '"></div>';
+    }
+    return $o;
+}
+
 function contacts(): string {
     global $CFG;
     $o = '<div class="clist rv">';
@@ -581,6 +643,7 @@ function block(array $b): string {
         case 'newslist':    return newsList((int)($b['limit'] ?? 3));
         case 'article':     return article((array)($b['n'] ?? []));
         case 'contacts':    return contacts();
+        case 'gis':         return gisWidget();
         case 'faq':         return faq();
         case 'instructions':return instructions();
         case 'docs':        return docs();
