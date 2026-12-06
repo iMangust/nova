@@ -64,6 +64,16 @@ function maxcard(): string
                                'note'   => $note ?: 'Не хотите ждать ответа? Позвоните на круглосуточную поддержку.']);
 }
 
+/* Плавающая кнопка «Написать в MAX» — появляется после прокрутки, не мешает
+   чтению, ведёт напрямую в официальный чат компании (deep-link max.ru). */
+function floatMax(): string
+{
+    $u = trim((string)(Messengers::cfg()['max']['url'] ?? ''));
+    if ($u === '') return '';
+    return '<a class="fm" id="fm" href="' . e($u) . '" target="_blank" rel="noopener" aria-label="Написать в MAX">'
+         . '<span class="fm-ic">' . ic('i-bolt') . '</span><span class="fm-t">Написать в MAX</span></a>';
+}
+
 /* ------------------------------------------- главный блок-визитка (home) */
 function masthead(): string {
     global $DATA, $CFG;
@@ -501,6 +511,13 @@ function contacts(): string {
         $o .= '<a class="citem" href="' . e($c['url']) . '" target="_blank" rel="noopener">'
             . '<span class="ic">' . ic($c['id'] === 'tg' ? 'i-tg' : 'i-bolt') . '</span>'
             . '<span class="grow"><b>Мы в ' . e($c['name']) . '</b><small>' . e($c['hint']) . '</small></span>' . ic('i-chev', 'i cv') . '</a>';
+    }
+    $g   = (array)($CFG['gis2'] ?? []);
+    $gu  = trim((string)($g['url'] ?? ''));
+    if ($gu !== '' && ($g['enabled'] ?? '1') === '1') {
+        $o .= '<a class="citem" href="' . e($gu) . '" target="_blank" rel="noopener">'
+            . '<span class="ic">' . ic('i-pin') . '</span>'
+            . '<span class="grow"><b>Мы в 2ГИС</b><small>Карточка компании, отзывы и рейтинг</small></span>' . ic('i-chev', 'i cv') . '</a>';
     }
     $o .= '<a class="citem" href="mailto:' . e($CFG['email']) . '"><span class="ic">' . ic('i-mail') . '</span>'
         . '<span class="grow"><b>' . e($CFG['email']) . '</b><small>Почта поддержки</small></span>' . ic('i-chev', 'i cv') . '</a>'
