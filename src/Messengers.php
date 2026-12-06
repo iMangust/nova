@@ -97,7 +97,7 @@ final class Messengers
                 . '<span class="grow"><b>' . e($c['name']) . '</b><small>' . e($c['hint']) . '</small></span>'
                 . ic('i-chev', 'i cv') . '</button>';
         }
-        $tel = (array)(GLOBALS['CFG']['phones'][0] ?? []);
+        $tel = (array)($GLOBALS['CFG']['phones'][0] ?? []);
         if (!empty($tel['tel'])) {
             $o .= '<a class="msgw-btn m-tel" href="tel:' . e($tel['tel']) . '">'
                 . '<span class="mi">' . ic('i-ph') . '</span>'
