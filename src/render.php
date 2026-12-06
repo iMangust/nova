@@ -639,6 +639,57 @@ function leadform(): string {
     return $o;
 }
 
+/* ------------------------------------------------ живой поиск по сайту */
+/** Индекс для поиска на витрине: страницы, новости, тарифы, вопросы, адреса. */
+function searchIndex(): string
+{
+    global $DATA;
+    $items = [];
+    foreach ((array)($DATA['sections'] ?? []) as $path => $sec) {
+        if ((string)$path === '/') continue;
+        $text = trim((string)($sec['title'] ?? '') . ' ' . ($sec['lead'] ?? '') . ' ' . ($sec['desc'] ?? ''));
+        foreach ((array)($sec['blocks'] ?? []) as $b) {
+            if (($b['t'] ?? '') === 'text') $text .= ' ' . (string)($b['h'] ?? '') . ' ' . (string)($b['p'] ?? '');
+        }
+        $items[] = ['t' => (string)($sec['title'] ?? $path), 'u' => (string)$path,
+                    'k' => 'Страница', 'x' => mb_substr(trim($text), 0, 160)];
+    }
+    foreach ((array)($DATA['news'] ?? []) as $n) {
+        $items[] = ['t' => (string)($n['title'] ?? ''), 'u' => '/news/' . (string)($n['slug'] ?? ''),
+                    'k' => 'Новость · ' . dmy((string)($n['date'] ?? '')), 'x' => mb_substr((string)($n['lead'] ?? ''), 0, 160)];
+    }
+    foreach ((array)($DATA['tariffs'] ?? []) as $seg => $list) {
+        $url = (string)(['mkd' => '/internet/tarify/mkd', 'private' => '/internet/tarify/chastnyy-sektor',
+                         'biz' => '/internet/tarify/yurlicam'][$seg] ?? '/internet/tarify/mkd');
+        foreach ((array)$list as $t) {
+            $speed = (int)($t['speed'] ?? 0);
+            $items[] = ['t' => (string)($t['n'] ?? 'Тариф') . ($speed ? ' · ' . $speed . ' Мбит/с' : ''),
+                        'u' => $url, 'k' => 'Тариф',
+                        'x' => money((float)($t['price'] ?? 0)) . '/мес · ' . mb_substr((string)($t['note'] ?? ''), 0, 120)];
+        }
+    }
+    foreach ((array)($DATA['faq'] ?? []) as $f) {
+        $items[] = ['t' => (string)$f[0], 'u' => '/abonentam/faq', 'k' => 'Вопрос', 'x' => mb_substr((string)($f[1] ?? ''), 0, 140)];
+    }
+    foreach ((array)($DATA['instructions'] ?? []) as $i) {
+        $body = (array)($i[1] ?? []);
+        $items[] = ['t' => (string)($i[0] ?? ''), 'u' => '/abonentam/instrukcii', 'k' => 'Инструкция',
+                    'x' => mb_substr(implode(' ', array_map('strval', array_slice($body, 0, 2))), 0, 140)];
+    }
+    $cov = (array)($DATA['coverage'] ?? []);
+    foreach ([['towns', 'Населённый пункт'], ['snt', 'СНТ']] as $ck) {
+        foreach ((array)($cov[$ck[0]] ?? []) as $c) {
+            $items[] = ['t' => (string)$c, 'u' => '/internet/pokrytie', 'k' => $ck[1], 'x' => 'Зона покрытия сети «Студии НОВА»'];
+        }
+    }
+    $seen = []; $uniq = [];
+    foreach ($items as $it) {
+        if ($it['t'] === '' || isset($seen[$it['k'] . '|' . $it['t']])) continue;
+        $seen[$it['k'] . '|' . $it['t']] = 1; $uniq[] = $it;
+    }
+    return json_encode($uniq, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) ?: '[]';
+}
+
 /* ---------------------------------------------------- диспетчер блоков */
 function block(array $b): string {
     switch ((string)($b['t'] ?? '')) {

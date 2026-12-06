@@ -110,6 +110,83 @@ function gisInit() {
   io.observe(el);
 }
 
+/* --- плавающая кнопка MAX: показ после прокрутки --- */
+function fmInit() {
+  var b = $('#fm'); if (!b) return;
+  function chk() { b.classList.toggle('show', (window.pageYOffset || root.scrollTop || 0) > 480); }
+  chk(); window.addEventListener('scroll', chk, { passive: true });
+}
+
+/* --- живой поиск по сайту (индекс window.SITE_INDEX) --- */
+var sIdx = null, sSel = -1;
+function searchOpen(on) {
+  var m = $('#smodal'); if (!m) return;
+  m.hidden = !on; d.body.classList.toggle('lock', on);
+  if (on) { var q = $('#sq'); if (q) setTimeout(function () { q.focus(); }, 30); }
+}
+function searchItems() {
+  if (sIdx) return sIdx;
+  try { sIdx = Array.isArray(window.SITE_INDEX) ? window.SITE_INDEX : []; } catch (e) { sIdx = []; }
+  sIdx.forEach(function (it) { it._n = norm(it.t + ' ' + (it.x || '')); });
+  return sIdx;
+}
+function searchRun() {
+  var box = $('#sres'); if (!box) return;
+  var inp = $('#sq'), q = norm(inp ? inp.value : '');
+  sSel = -1;
+  if (q.length < 2) { box.innerHTML = '<p class="smut">Начните вводить запрос — найдём по страницам, новостям и тарифам.</p>'; return; }
+  var words = q.split(/\s+/).filter(Boolean);
+  var res = searchItems().map(function (it) {
+    var s = it._n, sc = 0;
+    if (s.indexOf(q) >= 0) sc += 6;
+    words.forEach(function (w) { if (s.indexOf(w) >= 0) sc++; });
+    if ((it.t || '').toLowerCase().replace(/ё/g, 'е').indexOf(q.slice(0, 6)) === 0) sc += 3;
+    return [sc, it];
+  }).filter(function (r) { return r[0] > 0; })
+    .sort(function (a, b) { return b[0] - a[0]; }).slice(0, 9);
+  if (!res.length) {
+    box.innerHTML = '<p class="smut">Ничего не найдено. Попробуйте «тарифы», «оплата» или «покрытие» — '
+      + 'или напишите нам в MAX.</p>';
+    return;
+  }
+  box.innerHTML = res.map(function (r, i) {
+    var it = r[1];
+    return '<a class="sitem" data-i="' + i + '" href="' + escA(it.u) + '">'
+      + '<span class="st">' + escA(it.t) + '</span>'
+      + '<span class="sk">' + escA(it.k) + '</span>'
+      + '<span class="sx">' + escA(it.x || '') + '</span></a>';
+  }).join('');
+}
+function escA(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+function searchMove(dir) {
+  var items = $$('#sres .sitem'); if (!items.length) return;
+  sSel = (sSel + dir + items.length + 1) % (items.length + 1);
+  items.forEach(function (x, i) { x.classList.toggle('sel', i === sSel); });
+  if (sSel >= 0) items[sSel].scrollIntoView({ block: 'nearest' });
+}
+function searchGo() {
+  var items = $$('#sres .sitem');
+  var el = sSel >= 0 ? items[sSel] : items[0];
+  if (el) window.location.href = el.getAttribute('href');
+}
+function searchInit() {
+  var q = $('#sq'); if (!q) return;
+  q.addEventListener('input', searchRun);
+  q.addEventListener('keydown', function (e) {
+    if (e.key === 'ArrowDown') { e.preventDefault(); searchMove(1); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); searchMove(-1); }
+    else if (e.key === 'Enter') { e.preventDefault(); searchGo(); }
+  });
+  d.addEventListener('click', function (e) {
+    var m = $('#smodal'); if (!m || m.hidden) return;
+    if (!e.target.closest('#smodal') && !e.target.closest('[data-act="search"]')) searchOpen(false);
+  });
+  d.addEventListener('keydown', function (e) {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); searchOpen($('#smodal').hidden); }
+    if (e.key === 'Escape' && !$('#smodal').hidden) searchOpen(false);
+  });
+}
+
 /* --- выпадающее меню: удержание при наведении --- */
 function bindHoverMenu() {
   var fine = window.matchMedia ? window.matchMedia('(hover:hover) and (pointer:fine)') : null;
@@ -151,6 +228,8 @@ d.addEventListener('click', function (e) {
     if (a === 'theme')  { e.preventDefault(); theme(root.getAttribute('data-theme') === 'night' ? 'day' : 'night'); }
     if (a === 'text')   { e.preventDefault(); var o = ['base', 'lg', 'xl'], i = o.indexOf(root.getAttribute('data-text') || 'base'); text(o[(i + 1) % 3]); }
     if (a === 'burger') { e.preventDefault(); nav(!$('#nav').classList.contains('open')); }
+    if (a === 'search') { e.preventDefault(); searchOpen($('#smodal').hidden); }
+    if (a === 'search-close') { e.preventDefault(); searchOpen(false); }
     if (a === 'cookie') { e.preventDefault(); LS.s('cookie', 1); var c = $('#cookie'); if (c) c.hidden = true; }
     if (a === 'cov-reset') { e.preventDefault(); covReset(); }
     if (a === 'max-send' || a === 'msg-send') {
@@ -268,7 +347,7 @@ function init() {
   window.addEventListener('scroll', stuck, { passive: true });
   bindHoverMenu();
   covInit(); covApply();
-  gisInit();
+  gisInit(); fmInit(); searchInit();
   reveal();
   snow();
 }

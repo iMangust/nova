@@ -48,6 +48,8 @@
 <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
 <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="11.5" height="11.5" rx="2.6"/><path d="M15.4 5.6a2.1 2.1 0 0 0-2.1-2.1H5.6a2.1 2.1 0 0 0-2.1 2.1v7.7a2.1 2.1 0 0 0 2.1 2.1"/></symbol>
 <symbol id="i-ext" viewBox="0 0 24 24"><path d="M14 4.5h5.5V10"/><path d="M19.5 4.5 11 13"/><path d="M18 14.6v3.9a1.9 1.9 0 0 1-1.9 1.9H5.6a1.9 1.9 0 0 1-1.9-1.9V8a1.9 1.9 0 0 1 1.9-1.9h3.9"/></symbol>
+<symbol id="i-star" viewBox="0 0 24 24"><path d="m12 3.6 2.7 5.5 6 .9-4.35 4.24 1.03 6-5.38-2.83L6.62 20.24l1.03-6L3.3 10l6-.9z"/></symbol>
+<symbol id="i-tg" viewBox="0 0 24 24"><path d="M21.5 4.2 2.9 11.4c-.9.35-.88 1.66.03 1.94l4.6 1.46 1.75 5.1c.27.8 1.3.98 1.83.32l2.4-2.98 4.55 3.34c.72.53 1.73.13 1.92-.75l3.05-14.6c.22-1.04-.84-1.86-1.53-1.02zM9.2 14.1l8.1-6.35-6.6 7.55-.25 3.4z"/></symbol>
 </defs></svg>
 
 <a class="skip" href="#main">К содержимому</a>
@@ -83,11 +85,24 @@
         <a class="btn g" href="tel:<?= e($CFG['phones'][0]['tel']) ?>">Круглосуточная поддержка</a>
       </div>
     </nav>
+    <button class="ib sb" id="sb" type="button" data-act="search" aria-label="Поиск по сайту" title="Поиск по сайту (Ctrl+K)"><?= ic('i-search') ?></button>
+    <?php $gisBadge = ($CFG['gis2']['enabled'] ?? '1') === '1' && ($CFG['gis2']['badge'] ?? '1') === '1' && trim((string)($CFG['gis2']['url'] ?? '')) !== ''; ?>
+    <?php if ($gisBadge): ?>
+    <a class="chip2gis" href="<?= e($CFG['gis2']['url']) ?>" target="_blank" rel="noopener" title="Студия НОВА на карте 2ГИС — отзывы и рейтинг"><?= ic('i-pin') ?><span>Мы в&nbsp;2ГИС</span></a>
+    <?php endif; ?>
     <a class="btn g cab" href="<?= e($CFG['cabinet']) ?>" target="_blank" rel="noopener" aria-label="Личный кабинет"><?= ic('i-user') ?><span class="cab-t">Кабинет</span></a>
     <a class="btn cta-btn" href="/podklyuchenie">Оставить заявку</a>
     <button class="ib burger" id="burger" type="button" data-act="burger" aria-expanded="false" aria-controls="nav" aria-label="Меню"><?= ic('i-menu') ?></button>
   </div></div>
 </header>
+
+<div class="smodal" id="smodal" hidden role="dialog" aria-modal="true" aria-label="Поиск по сайту">
+  <div class="sbox">
+    <div class="sfld"><?= ic('i-search') ?><input id="sq" type="search" placeholder="Тарифы, оплата, зона покрытия…" autocomplete="off" aria-label="Поисковый запрос"></div>
+    <button class="ib" type="button" data-act="search-close" aria-label="Закрыть поиск"><?= ic('i-x') ?></button>
+  </div>
+  <div class="sres" id="sres"><p class="smut">Начните вводить запрос — найдём по страницам, новостям и тарифам.</p></div>
+</div>
 
 <main id="main"><?= $body ?></main>
 
@@ -134,6 +149,8 @@
   <span class="grow">Мы используем файлы cookie и обрабатываем пользовательские данные в соответствии с политикой конфиденциальности.</span>
   <button class="btn sm" type="button" data-act="cookie">Принять</button>
 </div>
+<?= floatMax() ?>
+<script>window.SITE_INDEX = <?= searchIndex() ?>;</script>
 <script src="/assets/js/site.js" defer></script>
 </body>
 </html>
