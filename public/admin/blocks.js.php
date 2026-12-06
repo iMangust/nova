@@ -24,6 +24,7 @@ const FIELDS = {
   steps:         [],
   form:          [['title','Заголовок формы'],['note','Примечание под формой']],
   max:           [],
+  gis:           [],
   text:          [['h','Заголовок блока'],['p','Текст (пустые строки = перенос абзацев)','area']],
   html:          [['h','Заголовок блока'],['p','HTML-разметка','area']],
   image:         [['src','URL картинки (или выберите ниже)'],['alt','Описание alt'],['cap','Подпись']],
@@ -32,7 +33,7 @@ const FIELDS = {
   linkcards:     [['h','Заголовок секции'],['items','Карточки: Название | href | описание (по строке на карточку)','area']],
   cta:           [['h','Заголовок'],['p','Текст'],['btn_label','Текст кнопки'],['btn_href','Ссылка кнопки']],
 };
-const DATA_BLOCKS = new Set(['visitka','tariffnotes','ktvprices','ktvtables','iptv','iptvband','tvchoose','coverage','covteaser','vacancy','newsfilter','article','contacts','faq','instructions','docs','paymethods','steps','max']);
+const DATA_BLOCKS = new Set(['visitka','tariffnotes','ktvprices','ktvtables','iptv','iptvband','tvchoose','coverage','covteaser','vacancy','newsfilter','article','contacts','gis','faq','instructions','docs','paymethods','steps','max']);
 
 let mediaList = <?= json_encode(array_map(
     static fn(array $m): array => ['id' => (int)$m['id'], 'url' => '/uploads/' . rawurlencode($m['filename']),

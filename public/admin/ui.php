@@ -320,6 +320,7 @@ if ($page === 'blocks') {
         'steps' => 'Шаги подключения',
         'form' => 'Форма заявки',
         'max' => 'Блок «написать в MAX»',
+        'gis' => 'Виджет «Мы в 2ГИС» (карточка, отзывы, карта)',
         'text' => 'Текстовый блок (заголовок + абзацы)',
         'html' => 'HTML-блок (разметка с фильтрацией)',
         'image' => 'Картинка из медиатеки',
@@ -737,6 +738,20 @@ if ($page === 'settings') {
         . '<div class="f1"><label>MAX — ссылка на чат</label><input type="url" ' . $si('max.url') . ' value="' . $sv('max.url') . '"></div></div>'
         . area('set[max.note]', 'Примечание про MAX (если чат не открылся…)', (string)($s['max.note'] ?? ''), 2)
         . '<p><button class="btn" type="submit">Сохранить контакты</button></p></form></div>';
+
+    $b .= '<div class="card"><h3>2ГИС — карточка компании</h3><form method="post" action="/admin/?a=settings-save">' . csrf()
+        . '<p class="mut">Виджет «Мы в 2ГИС», чип в шапке сайта и ссылки на карту строятся из этих настроек. Ссылку берите из адресной строки карточки вашей организации.</p>'
+        . '<div class="row">'
+        . '<div class="f1"><label>Ссылка на карточку в 2ГИС</label><input type="url" ' . $si('gis2.url') . ' value="' . $sv('gis2.url', 'https://2gis.ru/elizovo/firm/70000001006617806') . '"></div>'
+        . '<div class="f1"><label>ID организации (из ссылки)</label><input type="text" ' . $si('gis2.org_id') . ' value="' . $sv('gis2.org_id', '70000001006617806') . '"></div>'
+        . '<div class="f1"><label>Город в 2ГИС (латиницей)</label><input type="text" ' . $si('gis2.city') . ' value="' . $sv('gis2.city', 'elizovo') . '"></div></div>'
+        . '<div class="row">'
+        . '<span class="check"><input type="checkbox" id="g_en" name="set[gis2.enabled]" value="1"' . (($s['gis2.enabled'] ?? '1') === '1' ? ' checked' : '') . '><label for="g_en">Включить интеграцию с 2ГИС</label></span>'
+        . '<span class="check"><input type="checkbox" id="g_bd" name="set[gis2.badge]" value="1"' . (($s['gis2.badge'] ?? '1') === '1' ? ' checked' : '') . '><label for="g_bd">Чип «Мы в 2ГИС» в шапке</label></span>'
+        . '<span class="check"><input type="checkbox" id="g_wg" name="set[gis2.widget]" value="1"' . (($s['gis2.widget'] ?? '0') === '1' ? ' checked' : '') . '><label for="g_wg">Виджет оценок (iframe 2ГИС)</label></span>'
+        . '<span class="check"><input type="checkbox" id="g_ml" name="set[gis2.map_link]" value="1"' . (($s['gis2.map_link'] ?? '1') === '1' ? ' checked' : '') . '><label for="g_ml">Населённые пункты → поиск на карте 2ГИС</label></span></div>'
+        . area('set[gis2.rating_note]', 'Подпись у кнопки «Оценить в 2ГИС»', (string)($s['gis2.rating_note'] ?? ''), 2)
+        . '<p><button class="btn" type="submit">Сохранить 2ГИС</button></p></form></div>';
 
     $b .= '<div class="card"><h3>Телефоны</h3>'
         . '<div id="phones"></div>'
