@@ -119,7 +119,7 @@ final class Content
             $path = $r['path'] === '' ? '/' : $r['path'];
             $page = [
                 'title' => $r['title'], 'crumb' => $r['crumb'] ?: $r['title'],
-                'desc'  => (string)($r['description'] ?? ''), 'lead' => (string)($r['lead'] ?? ''),
+                'desc'  => (string)($r['description'] ?? ''), 'lead' => (string)($r['lead_txt'] ?? ''),
                 'blocks' => self::j($r['blocks']), 'view' => 'section',
             ];
             if ($r['seg'] !== '') $page['seg'] = $r['seg'];
@@ -153,7 +153,7 @@ final class Content
         foreach (Db::all('SELECT * FROM news WHERE status="published" ORDER BY pinned DESC, news_date DESC, id DESC') as $n) {
             $news[] = [
                 'slug' => $n['slug'], 'date' => $n['news_date'], 'kind' => $n['kind'],
-                'title' => $n['title'], 'lead' => (string)$n['lead'],
+                'title' => $n['title'], 'lead' => (string)$n['lead_txt'],
                 'body' => self::j($n['body']), 'image' => $n['image_id'] ? '/uploads/' . self::mediaFile((int)$n['image_id']) : '',
                 'views' => (int)$n['views'],
             ];

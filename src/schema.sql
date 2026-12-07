@@ -1,5 +1,4 @@
 -- Схема CMS «Студия НОВА» (MySQL 8 / MariaDB, utf8mb4)
-SET NAMES utf8mb4;
 
 CREATE TABLE IF NOT EXISTS users (
   id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
@@ -29,7 +28,7 @@ CREATE TABLE IF NOT EXISTS pages (
   is_home TINYINT NOT NULL DEFAULT 0,     -- главная страница
   seg VARCHAR(32) NOT NULL DEFAULT '',    -- сегмент тарифов (mkd/private/biz)
   description TEXT NULL,
-  lead MEDIUMTEXT NULL,
+  lead_txt MEDIUMTEXT NULL,
   blocks MEDIUMTEXT NULL,                 -- JSON-массив блоков контента
   status ENUM('draft','published') NOT NULL DEFAULT 'published',
   updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
@@ -43,7 +42,7 @@ CREATE TABLE IF NOT EXISTS news (
   title VARCHAR(255) NOT NULL,
   kind VARCHAR(32) NOT NULL DEFAULT 'news',
   news_date DATE NOT NULL,
-  lead MEDIUMTEXT NULL,
+  lead_txt MEDIUMTEXT NULL,
   body MEDIUMTEXT NULL,                   -- JSON-массив абзацев
   image_id INT UNSIGNED NULL,             -- обложка из media
   pinned TINYINT NOT NULL DEFAULT 0,

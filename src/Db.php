@@ -7,6 +7,13 @@ final class Db
     private static ?PDO $pdo = null;
     private static array $conf = [];
 
+    /** Позволяет веб-установщику передать конфиг до первого подключения. */
+    public static function setConfig(array $conf): void
+    {
+        self::$conf = $conf;
+        self::$pdo  = null;
+    }
+
     public static function conf(): array
     {
         if (!self::$conf) {

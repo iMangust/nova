@@ -7,15 +7,22 @@ declare(strict_types=1);
 $ROOT = dirname(__DIR__);
 require $ROOT . '/src/Db.php';
 
-function install(?PDO $pdo = null): array
+/**
+ * @param array|null $dbConf  конфиг БД ['host','port','name','user','pass']; null — читать config/database.php
+ */
+function install(?PDO $pdo = null, ?array $dbConf = null): array
 {
     global $ROOT;
+    if ($dbConf !== null) Db::setConfig($dbConf);
     $log = [];
-    $pdo0 = Db::pdo(); $pdo0->exec('SET FOREIGN_KEY_CHECKS=0');
-    $pdo = $pdo ?: Db::pdo();
+    $pdo0 = $pdo ?: Db::pdo();
+    $pdo0->exec('SET NAMES utf8mb4');
+    $pdo0->exec('SET FOREIGN_KEY_CHECKS=0');
+    $pdo = $pdo ?: $pdo0;
 
-    /* 1. Схема */
+    /* 1. Схема (комментарии -- и # вырезаются: PDO выполняет по одному оператору) */
     $sql = (string)file_get_contents($ROOT . '/src/schema.sql');
+    $sql = preg_replace('/^\s*(--|#).*$/m', '', $sql);
     foreach (array_filter(array_map('trim', explode(';', $sql))) as $stmt) {
         if ($stmt !== '') $pdo->exec($stmt);
     }
@@ -99,7 +106,7 @@ function install(?PDO $pdo = null): array
 
     $fill('news', array_map(static fn(array $n): array => [
         'slug' => (string)$n['slug'], 'title' => (string)$n['title'], 'kind' => (string)($n['kind'] ?? 'news'),
-        'news_date' => (string)$n['date'], 'lead' => (string)($n['lead'] ?? ''),
+        'news_date' => (string)$n['date'], 'lead_txt' => (string)($n['lead'] ?? ''),
         'body' => $jenc((array)($n['body'] ?? [])),
     ], (array)($data['news'] ?? [])));
 
@@ -157,7 +164,7 @@ function install(?PDO $pdo = null): array
         $paths = array_keys((array)($data['sections'] ?? []));
         sort($paths);
         $ids = [];
-        $ins = $pdo->prepare('INSERT INTO pages (path,title,crumb,parent_id,sort,seg,description,lead,blocks,menu_label) VALUES (?,?,?,?,?,?,?,?,?,?)');
+        $ins = $pdo->prepare('INSERT INTO pages (path,title,crumb,parent_id,sort,seg,description,lead_txt,blocks,menu_label) VALUES (?,?,?,?,?,?,?,?,?,?)');
         $order = 0;
         foreach ($paths as $path) {
             $parent = null;
@@ -176,7 +183,7 @@ function install(?PDO $pdo = null): array
                 $jenc((array)($sec['blocks'] ?? [])), $menuLabel]);
             $ids[$path] = (int)$pdo->lastInsertId();
         }
-        $pdo->prepare("INSERT INTO pages (path,title,crumb,parent_id,sort,is_home,description,lead,blocks,show_in_menu)
+        $pdo->prepare("INSERT INTO pages (path,title,crumb,parent_id,sort,is_home,description,lead_txt,blocks,show_in_menu)
                        VALUES ('/',?,'',0,-1,1,?, '', NULL, 0)")
             ->execute(['Интернет и телевидение в Елизово — Студия НОВА',
                 'Домашний интернет до 500 Мбит/с, кабельное ТВ более 50 каналов и интерактивное ТВ IPTVPORTAL без авторизации на любом тарифе.']);

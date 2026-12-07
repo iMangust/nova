@@ -108,7 +108,7 @@ case 'news-save': {
 
     $data = [
         'slug' => $slug, 'title' => $title, 'kind' => $kind,
-        'news_date' => post('date') ?: date('Y-m-d'), 'lead' => post('lead'),
+        'news_date' => post('date') ?: date('Y-m-d'), 'lead_txt' => post('lead'),
         'body' => json_encode($body, JSON_UNESCAPED_UNICODE),
         'image_id' => $imageId ?: null, 'pinned' => isset($_POST['pinned']) ? 1 : 0,
         'status' => post('status') === 'draft' ? 'draft' : 'published',
@@ -149,7 +149,7 @@ case 'pages-save': {
         'menu_label' => post('menu_label'), 'parent_id' => (int)post('parent_id') ?: null,
         'sort' => (int)post('sort'), 'show_in_menu' => isset($_POST['show_in_menu']) ? 1 : 0,
         'in_header' => isset($_POST['in_header']) ? 1 : 0, 'is_home' => isset($_POST['is_home']) ? 1 : 0,
-        'seg' => Site::slug(post('seg')), 'description' => post('description'), 'lead' => post('lead'),
+        'seg' => Site::slug(post('seg')), 'description' => post('description'), 'lead_txt' => post('lead'),
         'blocks' => $blocksRaw !== '' ? json_encode($blocks, JSON_UNESCAPED_UNICODE) : null,
         'status' => post('status') === 'draft' ? 'draft' : 'published',
     ];
