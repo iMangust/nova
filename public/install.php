@@ -58,10 +58,12 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST["k"], $_SESSION["inst_
         try {
             $pdo = test_connect($conf);
             $ver = (string)$pdo->getAttribute(PDO::ATTR_SERVER_VERSION);
-            setcookie('nova_inst_db', json_encode($conf, JSON_UNESCAPED_UNICODE), ['httponly' => true, 'samesite' => 'Strict']);
+            /* параметры сохраняем в сессии сервера — надёжнее cookie */
+            $_SESSION['inst_db'] = $conf;
+            setcookie('nova_inst_db', json_encode($conf, JSON_UNESCAPED_UNICODE), ['httponly' => true, 'samesite' => 'Lax']);
             $_COOKIE['nova_inst_db'] = json_encode($conf, JSON_UNESCAPED_UNICODE);
-            $logLines[] = '✅ Подключение успешно (' . htmlspecialchars($ver) . '). Переходите к шагу 3.';
-            $step = 2;
+            $logLines[] = '✅ Подключение успешно (' . $ver . '). Переходим к шагу 3…';
+            $step = 3;   /* автопереход: на шаге 2 ничего не «происходило» без этого */
         } catch (Throwable $e) {
             $errors[] = 'Не удалось подключиться: ' . friendly_db_error($e);
             $step = 2;
@@ -115,6 +117,12 @@ function db_from_post(): array
 
 function saved_db_conf(): array
 {
+    /* приоритет: сессия сервера → cookie → config/database.php → дефолты */
+    if (isset($_SESSION['inst_db']) && is_array($_SESSION['inst_db'])) {
+        $a = $_SESSION['inst_db'];
+        return ['host' => $a['host'] ?? '127.0.0.1', 'port' => (int)($a['port'] ?? 3306),
+                'name' => $a['name'] ?? 'nova', 'user' => $a['user'] ?? 'nova', 'pass' => (string)($a['pass'] ?? '')];
+    }
     $raw = $_COOKIE['nova_inst_db'] ?? '';
     $a = is_string($raw) ? json_decode($raw, true) : null;
     if (is_array($a) && isset($a['name'], $a['user'])) {

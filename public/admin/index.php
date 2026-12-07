@@ -507,17 +507,21 @@ RewriteRule ^ index.php [L]", true) ?></textarea>
     <p><button class="btn" onclick="navigator.clipboard.writeText(document.querySelector('textarea').value).then(()=>alert('Скопировано'))">Скопировать</button></p>
     <?php exit;
 }
-default: http_response_code(404); echo 'Раздел не найден'; exit;
+default: {
+    /* GET-просмотр разделов без POST-действий (login, dashboard, news …) */
+    static $views = ['dashboard','login','news','pages','media','tariffs','coverage','settings','leads','users','profile','tools'];
+    if ($method === 'GET' && in_array($act, $views, true)) { $renderOk = true; break; }   /* уходим в рендер ui.php */
+    http_response_code(404); echo 'Раздел не найден'; exit;
+}
 }
 } catch (PDOException $e) {
     flash('Ошибка базы данных: ' . $e->getMessage(), 'err');
     redirect('/admin/');
 }
-
 /* после любой записи — сбрасываем кэш публичных страниц */
 if ($method === 'POST') Site::cacheClear();
 
 /* --------------------------------------------------------- рендер ---- */
-require $ROOT . '/src/Content.php';
+require_once $ROOT . '/src/Content.php';
 $DATA = Content::get();
 require __DIR__ . '/ui.php';

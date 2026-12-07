@@ -1,8 +1,2 @@
-var/logs/
-var/cache/
-config/database.php
-var/leads/
-var/rl/
-public/uploads/*
-!public/uploads/.gitkeep
-.env
+*.log
+var/test_sess/
