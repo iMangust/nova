@@ -508,11 +508,20 @@ RewriteRule ^ index.php [L]", true) ?></textarea>
     <p><button class="btn" onclick="navigator.clipboard.writeText(document.querySelector('textarea').value).then(()=>alert('Скопировано'))">Скопировать</button></p>
     <?php exit;
 }
+/* GET-просмотры разделов (nginx ведёт /admin/<раздел> сюда же) */
+case 'login': case 'dashboard': case 'news': case 'pages': case 'tariffs': case 'coverage':
+case 'settings': case 'leads': case 'users': case 'profile': case 'tools':
+case 'media': case 'docs': case 'texts': case 'tv': case 'home': case 'vacancies':
+case 'blocks': break;
+
 default: {
-    /* GET-просмотр разделов без POST-действий (login, dashboard, news …) */
-    static $views = ['dashboard','login','news','pages','media','tariffs','coverage','settings','leads','users','profile','tools'];
-    if ($method === 'GET' && in_array($act, $views, true)) { $renderOk = true; break; }   /* уходим в рендер ui.php */
-    http_response_code(404); echo 'Раздел не найден'; exit;
+    /* любое неизвестное действие: POST → редирект на дашборд, GET с несуществующим путём → 404 */
+    if ($method === 'POST') { flash('Действие не распознано.', 'err'); redirect('/admin/'); }
+    http_response_code(404);
+    echo '<!doctype html><meta charset="utf-8"><title>404</title>'
+       . '<p style="font:15px system-ui;padding:40px">Раздел админки не найден. '
+       . '<a href="/admin/">На дашборд</a></p>';
+    exit;
 }
 }
 } catch (PDOException $e) {
