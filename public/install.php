@@ -17,6 +17,9 @@ $step = isset($_GET['step']) ? max(1, min(4, (int)$_GET['step'])) : 1;
 $errors = [];
 $logLines = [];
 
+/* автопереход: если параметры БД уже проверены и сохранены в сессии — показываем шаг 3 */
+if ($step < 3 && !empty($_SESSION['inst_db']['name'])) $step = 3;
+
 /* уже установлено? */
 $installed = is_file($ROOT . '/config/database.php') && Db::ok()
     && (int)@Db::val('SELECT COUNT(*) FROM pages') > 0;
