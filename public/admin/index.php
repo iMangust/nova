@@ -7,9 +7,27 @@ ini_set('display_errors', '0');
 ini_set('log_errors', '1');
 
 $ROOT = dirname(__DIR__, 2);
-require $ROOT . '/src/Db.php';
-require $ROOT . '/src/Site.php';
-require $ROOT . '/src/render.php';   /* e(), ic() и т.д. */
+
+/* Если классы не найдены — понятная диагностика вместо фатальной ошибки */
+if (!class_exists('Db')) {
+    $f = $ROOT . '/src/Db.php';
+    if (is_file($f)) require_once $f;
+}
+if (!class_exists('Content')) {
+    $f = $ROOT . '/src/Content.php';
+    if (is_file($f)) require_once $f;
+}
+if (!class_exists('Db') || !class_exists('Content')) {
+    http_response_code(500);
+    exit('<h3>Ошибка установки</h3><p>Не найден каталог <code>' . htmlspecialchars($ROOT)
+       . '/src/</code> или файлы <code>Db.php</code>/<code>Content.php</code> в нём. '
+       . 'Проверьте, что репозиторий склонирован полностью (<code>git clone https://github.com/iMangust/nova.git</code>).</p>');
+}
+
+require_once $ROOT . '/src/Db.php';
+require_once $ROOT . '/src/Content.php';
+require_once $ROOT . '/src/Site.php';
+require_once $ROOT . '/src/render.php';   /* e(), ic() и т.д. */
 
 Site::startSession();
 

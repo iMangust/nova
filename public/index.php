@@ -3,8 +3,19 @@ declare(strict_types=1);
 /* Единая точка входа сайта «Студия НОВА». */
 
 $ROOT = dirname(__DIR__);
-require $ROOT . '/src/Db.php';
-require $ROOT . '/src/Content.php';
+
+/* Автозагрузчик: любой класс App\... или «голое» имя X ищет src/X.php.
+   Защита от «Class not found», если на сервере не все файлы require-ованы вручную. */
+spl_autoload_register(static function (string $class) use ($ROOT): void {
+    $name = substr(strrchr('\\' . $class, '\\'), 1);
+    if ($name !== '' && preg_match('/^[A-Za-z_][A-Za-z0-9_]*$/', $name)) {
+        $f = $ROOT . '/src/' . $name . '.php';
+        if (is_file($f)) require_once $f;
+    }
+});
+
+require_once $ROOT . '/src/Db.php';
+require_once $ROOT . '/src/Content.php';
 
 $CFG     = require $ROOT . '/src/config.php';   /* базовые значения по умолчанию */
 $DATA    = Content::get();                      /* контент из MySQL (или резервная копия) */
@@ -142,6 +153,23 @@ if ($page === null) {
     }
 }
 $page['path'] = $path;
+
+/* Диагностика вместо «белого экрана» / фатальных ошибок: показывает, чего не хватает. */
+set_exception_handler(static function (Throwable $e) use ($ROOT): void {
+    http_response_code(500);
+    $hint = '';
+    if (str_contains($e->getMessage(), 'not found')) {
+        $hint = "\nПроверьте, что все файлы из каталога src/ присутствуют на сервере:\n"
+              . implode("\n", array_map(fn($f) => '  - ' . $f, glob($ROOT . '/src/*.php') ?: []));
+    }
+    echo '<!doctype html><meta charset="utf-8"><title>Ошибка сайта</title>'
+       . '<div style="font:14px/1.6 monospace;max-width:900px;margin:40px auto;padding:20px;'
+       . 'border:1px solid #d33;border-radius:8px;color:#a00;background:#fff8f8">'
+       . '<b>Ошибка PHP:</b> ' . htmlspecialchars($e->getMessage())
+       . '<br><b>Файл:</b> ' . htmlspecialchars($e->getFile()) . ':' . $e->getLine()
+       . ($hint ? '<pre>' . htmlspecialchars($hint) . '</pre>' : '')
+       . '</div>';
+});
 
 $body = tpl($page['view'], ['page' => $page]);
 echo tpl('layout', ['body' => $body, 'page' => $page, 'path' => $path]);
