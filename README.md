@@ -113,6 +113,20 @@ server {
 }
 ```
 
+### Частые причины 403 (и как проверить)
+
+1. **В конфиге нет блока `location = /install.php`** — тогда запрос попадает в
+   общий `location ~ \.php$ { deny all; }` и nginx отдаёт 403 ещё до PHP.
+   Проверка: `nginx -T | grep -c "location = /install.php"` → должно быть ≥ 1.
+2. **Файла `public/install.php` нет на сервере** — не сделали `git pull`.
+   Проверка: `ls -l /var/www/new/public/install.php`.
+3. **Права на чтение для пользователя PHP-FPM** (обычно `www-data`).
+   Проверка: `ps -o user= -C php-fpm8.2 | sort -u`, затем
+   `chmod -R a+rX /var/www/new && chmod 755 /var/www /var/www/new`.
+4. **open_basedir** в `/etc/php/8.2/fpm/php.ini` ограничивает путь проектом.
+   Проверка: `grep open_basedir /etc/php/8.2/fpm/php.ini`.
+5. **SELinux/AppArmor** (редко на Debian/Ubuntu по умолчанию).
+
 Админка: `https://ваш-домен/admin/` — логин `admin`, пароль из вывода установщика
 (обязательно смените после первого входа).
 
