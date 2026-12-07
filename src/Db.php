@@ -27,8 +27,16 @@ final class Db
     {
         if (self::$pdo === null) {
             $c  = self::conf();
-            $dsn = sprintf('mysql:host=%s;port=%d;dbname=%s;charset=utf8mb4',
-                $c['host'] ?? '127.0.0.1', (int)($c['port'] ?? 3306), $c['name'] ?? 'nova');
+            $host = strtolower(trim((string)($c['host'] ?? '127.0.0.1')));
+            $sock = @ini_get('pdo_mysql.default_socket') ?: '/var/run/mysqld/mysqld.sock';
+            if ($host === 'localhost' && $sock && @file_exists($sock)) {
+                /* localhost = Unix-сокет: пользователь должен быть 'u'@'localhost' */
+                $dsn = sprintf('mysql:unix_socket=%s;dbname=%s;charset=utf8mb4', $sock, $c['name'] ?? 'nova');
+            } else {
+                if ($host === 'localhost') $host = '127.0.0.1';
+                $dsn = sprintf('mysql:host=%s;port=%d;dbname=%s;charset=utf8mb4',
+                    $host, (int)($c['port'] ?? 3306), $c['name'] ?? 'nova');
+            }
             self::$pdo = new PDO($dsn, $c['user'] ?? 'root', $c['pass'] ?? '', [
                 PDO::ATTR_ERRMODE            => PDO::ERRMODE_EXCEPTION,
                 PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,

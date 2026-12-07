@@ -136,7 +136,17 @@ function saved_db_conf(): array
 
 function test_connect(array $conf): PDO
 {
-    $dsn = sprintf('mysql:host=%s;port=%d;dbname=%s;charset=utf8mb4', $conf['host'], $conf['port'], $conf['name']);
+    /* host=localhost в MySQL — это Unix-сокет (пользователь 'u'@'localhost'),
+       а 127.0.0.1 — TCP. Нормализуем: если пользователь указал localhost и у нас
+       есть сокет — идём через него; иначе строго TCP на host:port. */
+    $host = strtolower(trim($conf['host']));
+    $sock = @ini_get('pdo_mysql.default_socket') ?: '/var/run/mysqld/mysqld.sock';
+    if ($host === 'localhost' && $sock && @file_exists($sock) && is_dir(dirname($sock))) {
+        $dsn = sprintf('mysql:unix_socket=%s;dbname=%s;charset=utf8mb4', $sock, $conf['name']);
+    } else {
+        if ($host === 'localhost') $host = '127.0.0.1';
+        $dsn = sprintf('mysql:host=%s;port=%d;dbname=%s;charset=utf8mb4', $host, (int)$conf['port'], $conf['name']);
+    }
     return new PDO($dsn, $conf['user'], $conf['pass'], [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
 }
 
