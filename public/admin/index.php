@@ -454,6 +454,7 @@ case 'users-delete': {
     redirect('/admin/users');
 }
 case 'profile': {
+    if ($method === 'GET') break;           /* просмотр — уходим в рендер ui.php */
     $id = (int)$user['id'];
     $pass = (string)($_POST['pass'] ?? '');
     $old  = (string)($_POST['oldpass'] ?? '');
