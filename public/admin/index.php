@@ -31,6 +31,18 @@ require_once $ROOT . '/src/render.php';   /* e(), ic() и т.д. */
 
 Site::startSession();
 
+/* ЧПУ-маршруты админки: /admin/login, /admin/news, /admin/pages/5 …  →  ?a=…
+   (nginx ведёт все пути /admin/* на этот файл; старый вариант ?a= тоже работает) */
+if (!isset($_GET['a'])) {
+    $path   = parse_url((string)($_SERVER['REQUEST_URI'] ?? '/'), PHP_URL_PATH) ?: '/';
+    $seg    = array_values(array_filter(explode('/', $path), static fn($s) => $s !== ''));
+    array_shift($seg);                       /* убираем "admin" */
+    $_GET['a'] = ($seg[0] ?? '') !== '' ? $seg[0] : 'dashboard';
+    for ($i = 1; $i < count($seg); $i++) {   /* /admin/pages/5  →  id=5 */
+        if (ctype_digit($seg[$i]) && !isset($_GET['id'])) $_GET['id'] = $seg[$i];
+    }
+}
+
 $act    = (string)($_GET['a'] ?? 'dashboard');
 $method = strtoupper((string)($_SERVER['REQUEST_METHOD'] ?? 'GET'));
 $flash  = $_SESSION['flash'] ?? null;

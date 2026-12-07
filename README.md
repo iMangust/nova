@@ -25,39 +25,91 @@ PHP 8.2 (+ pdo_mysql, mbstring, gd или imagick), MySQL 5.7+/MariaDB 10.4+, ng
 
 ## Установка
 
-```bash
-git clone https://github.com/iMangust/nova.git && cd nova
+### Быстрый путь — веб-установщик
 
-# 1. База данных
+Достаточно создать базу данных, настроить nginx и открыть в браузере `http://ваш-сайт/install.php`.
+Установщик пошагово: проверит PHP и права на каталоги, примет данные MySQL (создаст
+`config/database.php`), построит схемы, перенесёт весь контент, создаст администратора
+и позволит удалить себя одним кликом.
+
+```bash
+# 1. База и пользователь (важно: два хоста — localhost И 127.0.0.1,
+#    т.к. PDO при host=localhost подключается по TCP к 127.0.0.1)
 mysql -u root -p -e "CREATE DATABASE nova CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
   CREATE USER 'nova'@'localhost' IDENTIFIED BY 'strong-password';
-  GRANT ALL ON nova.* TO 'nova'@'localhost';"
+  CREATE USER 'nova'@'127.0.0.1' IDENTIFIED BY 'strong-password';
+  GRANT ALL ON nova.* TO 'nova'@'localhost';
+  GRANT ALL ON nova.* TO 'nova'@'127.0.0.1'; FLUSH PRIVILEGES;"
 
-# 2. Конфигурация (файл вне git!)
+# 2. Права на запись (веб-установщик тоже умеет создавать каталоги сам)
+mkdir -p var/{cache,logs,leads,rl} public/uploads/{img,doc} config
+chown -R www-data:www-data var config public/uploads
+chmod -R 775 var config public/uploads
+```
+
+Затем откройте `http://ваш-сайт/install.php` и следуйте шагам. **После установки
+обязательно удалите `public/install.php`** (кнопка на последнем шаге или
+`rm public/install.php`).
+
+### Альтернатива — консольный установщик
+
+```bash
 cp config/database.example.php config/database.php
 nano config/database.php            # host / name / user / pass
-
-# 3. Схема + перенос контента из набросков + пароль админа
-php bin/install.php                 # выведет временный пароль администратора
-
-# 4. Права на запись
-chown -R www-data:www-data var public/uploads
-chmod -R 775 var public/uploads
+php bin/install.php                 # схема + контент + временный пароль админа
 ```
 
 ### nginx (DocumentRoot — каталог `public/`)
 
+Обязательны отдельные точечные блоки для `/index.php`, `/admin/index.php` и
+`/install.php` — остальные `.php` исполняться не должны:
+
 ```nginx
 server {
+    listen 80;
+    server_name ваш-домен;
     root /var/www/nova/public;
     index index.php;
-    location / { try_files $uri $uri/ /index.php?$query_string; }
-    location ~ \.php$ {
-        include fastcgi_params;
-        fastcgi_pass unix:/run/php/php8.2-fpm.sock;
-        fastcgi_param SCRIPT_FILENAME $document_root$fastcgi_script_name;
+    charset utf-8;
+    client_max_body_size 12m;
+
+    location ~ ^/(var|src|templates|tools|bin|config)/ { deny all; return 403; }
+    location ~ /\.(git|ht) { deny all; }
+
+    location ^~ /uploads/ {
+        expires 30d; access_log off; try_files $uri =404;
+        location ~ \.(php|phar|phtml)$ { deny all; return 403; }
     }
-    location ~ /\. { deny all; }
+    location ^~ /assets/img/   { expires 30d;  access_log off; try_files $uri =404; }
+    location ^~ /assets/fonts/ { expires 365d; access_log off; try_files $uri =404; }
+    location ^~ /assets/css/   { expires -1; try_files $uri =404; }
+    location ^~ /assets/js/    { expires -1; try_files $uri =404; }
+
+    # админка
+    location = /admin      { return 301 /admin/; }
+    location ^~ /admin/    { try_files $uri $uri/ /admin/index.php?$query_string; }
+    location = /admin/index.php {
+        include fastcgi_params;
+        fastcgi_param SCRIPT_FILENAME $document_root$fastcgi_script_name;
+        fastcgi_pass unix:/run/php/php8.2-fpm.sock;
+    }
+
+    # сайт
+    location / { try_files $uri $uri/ /index.php?$query_string; }
+    location = /index.php {
+        include fastcgi_params;
+        fastcgi_param SCRIPT_FILENAME $document_root$fastcgi_script_name;
+        fastcgi_pass unix:/run/php/php8.2-fpm.sock;
+    }
+
+    # установщик доступен только до удаления файла
+    location = /install.php {
+        include fastcgi_params;
+        fastcgi_param SCRIPT_FILENAME $document_root$fastcgi_script_name;
+        fastcgi_pass unix:/run/php/php8.2-fpm.sock;
+    }
+
+    location ~ \.php$ { deny all; return 403; }
 }
 ```
 
